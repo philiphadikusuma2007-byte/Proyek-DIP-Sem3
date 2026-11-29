@@ -18,6 +18,9 @@ from PIL import Image
 from matplotlib.figure import Figure
 from matplotlib.patches import Ellipse, Circle
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from deteksi import NAMA_LANGKAH
+
+TOTAL_LANGKAH = len(NAMA_LANGKAH)     # 15 langkah, sama untuk semua foto
 
 
 # ------------------------------- WARNA TEMA ---------------------------------
@@ -239,6 +242,9 @@ def buat_jendela(fungsi_analisis):
     badge_status = tk.Label(baris_badge, text="", fg="white", bg=ABU, font=(HURUF, 9, "bold"), padx=10, pady=3)
     label_teknik = tk.Label(baris_badge, text="", fg=TEKS, bg=BG_KARTU, font=(HURUF, 12, "bold"),
                             anchor="w", justify="left")
+    # kotak "penjelasan sederhana" untuk orang awam (tanpa istilah teknis)
+    label_awam = tk.Label(kartu, text="", fg="#fde68a", bg="#3a3320", font=(HURUF, 11),
+                          anchor="w", justify="left", padx=12, pady=8)
     label_rumus = tk.Label(kartu, text="", fg="#93c5fd", bg=BG_UTAMA, font=(HURUF_MONO, 10),
                            anchor="w", justify="left", padx=10, pady=6)
     label_deskripsi = tk.Label(kartu, text="", fg=TEKS, bg=BG_KARTU, font=(HURUF, 10),
@@ -252,13 +258,14 @@ def buat_jendela(fungsi_analisis):
     def atur_lebar_teks(event):
         lebar = max(event.width - 40, 200)
         label_deskripsi.config(wraplength=lebar)
+        label_awam.config(wraplength=lebar - 24)
         label_rumus.config(wraplength=lebar)
-        label_teknik.config(wraplength=max(lebar - 300, 150))
+        label_teknik.config(wraplength=max(lebar - 480, 150))
 
     kartu.bind("<Configure>", atur_lebar_teks)
 
     def kosongkan_kartu():
-        for wdg in (badge_materi, badge_status, label_teknik, label_rumus, label_deskripsi,
+        for wdg in (badge_materi, badge_status, label_teknik, label_awam, label_rumus, label_deskripsi,
                     label_jumlah, cek_ditolak):
             wdg.pack_forget()
 
@@ -293,7 +300,7 @@ def buat_jendela(fungsi_analisis):
             return
         buat_item("★", "Hasil akhir", "Sisa obat: " + str(hasil["jumlah"]), AKSEN_GELAP, -1, True)
         for k, langkah in enumerate(hasil["langkah"]):
-            buat_item(str(k + 1), langkah["judul"], langkah["materi"], warna_materi(langkah["materi"]),
+            buat_item(str(langkah.get("nomor", k + 1)), langkah["judul"], langkah["materi"], warna_materi(langkah["materi"]),
                       k, langkah.get("dipakai", True))
 
     def sorot_item():
@@ -357,7 +364,7 @@ def buat_jendela(fungsi_analisis):
         else:
             fig.subplots_adjust(left=0.01, right=0.95, top=0.99, bottom=0.01)
         kanvas_fig.draw()
-        label_langkah.config(text="LANGKAH " + str(i + 1) + " DARI " + str(len(hasil["langkah"])))
+        label_langkah.config(text="LANGKAH " + str(langkah.get("nomor", i + 1)) + " DARI " + str(TOTAL_LANGKAH))
         label_judul.config(text=langkah["judul"])
         kosongkan_kartu()
         badge_materi.config(text=langkah["materi"], bg=warna_materi(langkah["materi"]) if dipakai else ABU)
@@ -366,10 +373,13 @@ def buat_jendela(fungsi_analisis):
         badge_status.pack(side="left", padx=(6, 0))
         label_teknik.config(text=langkah["teknik"])
         label_teknik.pack(side="left", padx=(12, 0))
+        if langkah.get("awam"):
+            label_awam.config(text="Penjelasan sederhana:  " + langkah["awam"])
+            label_awam.pack(side="top", fill="x", pady=(10, 0))
         if langkah.get("rumus"):
             label_rumus.config(text=langkah["rumus"])
             label_rumus.pack(side="top", fill="x", pady=(10, 0))
-        label_deskripsi.config(text=langkah["deskripsi"], fg=TEKS if dipakai else TEKS_REDUP)
+        label_deskripsi.config(text="Detail teknis:  " + langkah["deskripsi"], fg=TEKS if dipakai else TEKS_REDUP)
         label_deskripsi.pack(side="top", fill="x", pady=(10, 0))
 
     def tampilkan(indeks):
@@ -452,11 +462,12 @@ def buat_jendela(fungsi_analisis):
         with open(os.path.join(folder, dasar + "_langkah.txt"), "w", encoding="utf-8") as berkas:
             berkas.write(hasil["nama"] + "\nSISA OBAT = " + str(hasil["jumlah"]) + "\n\n")
             for k, langkah in enumerate(hasil["langkah"]):
-                berkas.write(str(k + 1) + ". " + langkah["judul"] + "  [" + langkah["materi"] + "]" +
+                berkas.write(str(langkah["nomor"]) + ". " + langkah["judul"] + "  [" + langkah["materi"] + "]" +
                              ("" if langkah.get("dipakai", True) else "  (dilewati)") + "\n")
-                berkas.write("   Teknik : " + langkah["teknik"] + "\n")
-                berkas.write("   Rumus  : " + langkah["rumus"] + "\n")
-                berkas.write("   " + langkah["deskripsi"] + "\n\n")
+                berkas.write("   Sederhana : " + langkah.get("awam", "") + "\n")
+                berkas.write("   Teknik    : " + langkah["teknik"] + "\n")
+                berkas.write("   Rumus     : " + langkah["rumus"] + "\n")
+                berkas.write("   Detail teknis: " + langkah["deskripsi"] + "\n\n")
         label_status.config(text="Disimpan ke folder hasil/: " + dasar + "_hasil.png dan " + dasar +
                             "_langkah.txt", fg=AKSEN)
 

@@ -228,3 +228,163 @@ def momen(piksel, lebar):
     b = 2 * akar(l2)
     return {"cx": cx, "cy": cy, "a": a, "b": b, "lonjong": a / b,
             "isi": n / (PI * a * b), "m20": m20, "m02": m02, "m11": m11}
+
+
+# ----------------------------------------------------------------------------
+# DESKRIPTOR BENTUK DARI BATAS (Gonzalez: convex hull, signature)
+# ----------------------------------------------------------------------------
+def selubung_cembung(titik):
+    # CONVEX HULL (selubung cembung) titik-titik batas, algoritma "monotone
+    # chain": titik diurutkan menurut x lalu y, lalu dibangun rantai bawah
+    # dan rantai atas; titik yang membuat belokan ke kanan (silang <= 0)
+    # dibuang. Hasil: titik sudut hull berurutan.
+    p = sorted(set(titik))
+    if len(p) < 3:
+        return p
+
+    def silang(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    bawah = []
+    for q in p:
+        while len(bawah) >= 2 and silang(bawah[-2], bawah[-1], q) <= 0:
+            bawah.pop()
+        bawah.append(q)
+    atas = []
+    for q in reversed(p):
+        while len(atas) >= 2 and silang(atas[-2], atas[-1], q) <= 0:
+            atas.pop()
+        atas.append(q)
+    return bawah[:-1] + atas[:-1]
+
+
+def luas_poligon(titik):
+    # rumus shoelace (Gauss): A = 1/2 | sum (x_i y_(i+1) - x_(i+1) y_i) |
+    n = len(titik)
+    s = 0.0
+    for k in range(n):
+        x1, y1 = titik[k]
+        x2, y2 = titik[(k + 1) % n]
+        s += x1 * y2 - x2 * y1
+    return abs(s) / 2.0
+
+
+def cekungan_terdalam(titik, hull):
+    # CONVEXITY DEFECT: jarak terjauh sebuah titik batas ke tepi hull
+    # terdekatnya. Bentuk cembung (bulat, segi-n) -> ~1 piksel; bentuk
+    # dengan lekukan (hati) -> besar. Hasil: (kedalaman, indeks titik batas).
+    n = len(hull)
+    if n < 3:
+        return 0.0, 0
+    tepi = []
+    for k in range(n):
+        x1, y1 = hull[k]
+        x2, y2 = hull[(k + 1) % n]
+        dx = x2 - x1
+        dy = y2 - y1
+        tepi.append((x1, y1, dx, dy, dx * dx + dy * dy))
+    terdalam = 0.0
+    indeks = 0
+    for k, (x, y) in enumerate(titik):
+        dekat = -1.0
+        for (x1, y1, dx, dy, pp) in tepi:
+            if pp == 0:
+                continue
+            t = ((x - x1) * dx + (y - y1) * dy) / pp
+            t = 0.0 if t < 0 else (1.0 if t > 1 else t)
+            jx = x1 + t * dx - x
+            jy = y1 + t * dy - y
+            j = jx * jx + jy * jy
+            if dekat < 0 or j < dekat:
+                dekat = j
+        if dekat > terdalam:
+            terdalam = dekat
+            indeks = k
+    return akar(terdalam), indeks
+
+
+def signature(titik, cx, cy, n=72):
+    # SIGNATURE (Gonzalez): jarak pusat -> batas sebagai fungsi posisi di
+    # sepanjang batas, diambil ulang menjadi n sampel berjarak sama lalu
+    # dibagi rata-ratanya (tidak bergantung ukuran).
+    # Titik sudut poligon = PUNCAK pada signature.
+    m = len(titik)
+    if m < 8:
+        return [1.0] * n, [0] * n
+    r = [akar((x - cx) ** 2 + (y - cy) ** 2) for (x, y) in titik]
+    s = [0.0]                                 # panjang lintasan kumulatif
+    for k in range(1, m):
+        dx = titik[k][0] - titik[k - 1][0]
+        dy = titik[k][1] - titik[k - 1][1]
+        s.append(s[-1] + akar(dx * dx + dy * dy))
+    total = s[-1] if s[-1] > 0 else 1.0
+    hasil = []
+    indeks = []                               # titik batas untuk setiap sampel
+    j = 0
+    for k in range(n):
+        target = total * k / n
+        while j < m - 2 and s[j + 1] < target:
+            j += 1
+        hasil.append(r[j])
+        indeks.append(j)
+    rata = sum(hasil) / n
+    return ([v / rata for v in hasil] if rata > 0 else hasil), indeks
+
+
+def hitung_puncak(sig, lebar_halus, jangkau, min_tinggi):
+    # Menghitung PUNCAK signature (melingkar):
+    #  1) dihaluskan dengan rata-rata bergerak (lowpass 1D, materi 03)
+    #  2) sampel k = puncak bila nilainya maksimum dalam +-jangkau sampel
+    #     DAN lebih tinggi >= min_tinggi dari nilai terendah di jendela itu
+    #     (puncak yang menonjol, bukan riak noise).
+    n = len(sig)
+    h = []
+    for k in range(n):
+        jumlah = 0.0
+        for j in range(-lebar_halus, lebar_halus + 1):
+            jumlah += sig[(k + j) % n]
+        h.append(jumlah / (2 * lebar_halus + 1))
+    puncak = []
+    for k in range(n):
+        jendela = [h[(k + j) % n] for j in range(-jangkau, jangkau + 1)]
+        if h[k] >= max(jendela) and h[k] - min(jendela) >= min_tinggi:
+            if not puncak or k - puncak[-1] > jangkau:      # dataran -> satu puncak
+                puncak.append(k)
+    if len(puncak) > 1 and puncak[0] + n - puncak[-1] <= jangkau:
+        puncak.pop()
+    return puncak, h
+
+
+def lengkung_sisi(titik, sudut):
+    # KELURUSAN SISI: untuk setiap pasang titik sudut berurutan (indeks titik
+    # batas), jarak terjauh titik batas di antaranya ke garis tali busur
+    # (dikurangi 1 piksel gerigi digital) dibagi panjang tali busur.
+    # Sisi poligon lurus -> ~0; busur lingkaran
+    # yang dibagi n bagian -> (1 - cos(pi/n)) / (2 sin(pi/n)), mis. 0.29
+    # (n = 3), 0.21 (n = 4). Hasil: rata-rata rasio semua sisi.
+    n = len(sudut)
+    m = len(titik)
+    if n < 2 or m < 3:
+        return 1.0
+    total = 0.0
+    for k in range(n):
+        a = sudut[k]
+        b = sudut[(k + 1) % n]
+        x1, y1 = titik[a]
+        x2, y2 = titik[b]
+        dx = x2 - x1
+        dy = y2 - y1
+        tali = akar(dx * dx + dy * dy)
+        if tali < 1:
+            return 1.0
+        jauh = 0.0
+        j = a
+        while j != b:
+            x, y = titik[j]
+            jarak = abs((x - x1) * dy - (y - y1) * dx) / tali
+            if jarak > jauh:
+                jauh = jarak
+            j = (j + 1) % m
+        # dikurangi 1 piksel: batas digital selalu bergerigi +-1 piksel
+        total += max(0.0, jauh - 1.0) / tali
+    return total / n

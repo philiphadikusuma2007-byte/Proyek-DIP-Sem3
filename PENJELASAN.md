@@ -49,60 +49,67 @@ seluruh penjelasan langkah (teks) ke folder `hasil/`.
 Satu kanal citra disimpan sebagai list Python 1 dimensi baris demi baris: piksel (x, y) ada di
 indeks `y * lebar + x`, tetangga kanan `+1`, tetangga bawah `+lebar` (konsep N4/N8, materi 02).
 
-## Alur pengolahan (16 langkah di GUI)
+## Alur pengolahan (15 langkah, SAMA untuk semua foto)
+
+Setiap foto melewati 15 langkah yang sama, dengan urutan yang sama. Langkah pemeriksaan (restorasi,
+gabung kapsul, ukuran, benda berlubang) selalu dijalankan; hasil pemeriksaannya ditulis di
+deskripsi langkah. Satu-satunya pengecualian: bila di langkah 3 **tidak ada blister**, program
+langsung ke langkah Hasil (sisa obat = 0), karena tidak ada yang bisa dihitung.
+
+Nama setiap langkah = nama metodenya (daftar `NAMA_LANGKAH` di `deteksi.py`). Di GUI, setiap
+langkah punya kotak **Penjelasan sederhana** (untuk orang awam, `PENJELASAN_AWAM`) dan
+**Detail teknis** (rumus + angka hasil di foto itu).
 
 ### Tahap A — mencari letak blister (foto utuh, diperkecil)
 
-1. **Foto asli & sampling** (01). Foto HP 12 MP terlalu besar untuk Python murni. Setiap blok
-   f×f piksel diwakili rata-rata 4 titik sampel `g = [f(a,a)+f(a,b)+f(b,a)+f(b,b)]/4` — lowpass
-   kecil sebelum sampling agar tidak aliasing.
-2. **YIQ & kroma ternormalisasi** (05). `Y = 0.299R + 0.587G + 0.114B` (terang-gelap),
-   I dan Q (warna). Kroma `c1 = 100·I/(Y+20)`, `c2 = 100·Q/(Y+20)` sehingga warna yang sama tetap
-   mirip walau terkena bayangan. Latar (kayu, kain, kulit) berwarna **hangat**, foil & obat
-   **abu-abu/kebiruan**. Warna latar = median pita tepi foto.
-3. **Threshold Otsu** (02 histogram + 08 thresholding). T dipilih otomatis dari histogram jarak
-   kroma ke latar (dan jarak RGB Euclid).
-4. **ROI blister** (09 + 02). `bukan latar = (jarak kroma > T1) OR (jarak RGB > T2)` → opening 5×5 →
-   closing 9×9 → hole filling → pelabelan N4, buang region kecil / yang menempel tepi foto.
-   Tangan/jari ikut terbuang karena warnanya hangat seperti latar.
-5. **Potong blister dari foto asli** (01). Kotak ROI dikalikan faktor sampling → koordinat foto
-   asli → hanya bagian itu yang di-sampling (lebih detail dan lebih cepat).
+1. **Sampling (Downsampling Rata-rata)** (01). Setiap blok f×f piksel diwakili rata-rata 4 titik sampel
+   `g = [f(a,a)+f(a,b)+f(b,a)+f(b,b)]/4`, yaitu lowpass kecil sebelum sampling agar tidak aliasing.
+2. **Konversi Ruang Warna YIQ & Thresholding Otsu** (05 + 02 + 08). Kroma `c1 = I/(Y+20)`, `c2 = Q/(Y+20)`
+   (tahan bayangan). Warna latar = median pita tepi foto. T dipilih Otsu dari histogram jarak kroma
+   dan jarak RGB ke latar.
+3. **Segmentasi ROI: Threshold Warna & Tekstur + Morfologi** (03 + 05 + 09 + 02). Ada dua petunjuk, dan
+   keduanya dihitung untuk semua foto:
+   - **Warna**: `(jarak kroma > T1) OR (jarak RGB > T2)`, lalu opening 5×5, closing 9×9 dan hole
+     filling. Region yang berwarna jenuh (S HSI > 0.3: permen, kain, meja) dibuang.
+   - **Tekstur**: `(std lokal 5×5 > T_Otsu) AND (S ≤ 0.3)`, lalu closing, hole filling dan opening.
+     Foil berpola titik/kerutan sehingga std lokalnya tinggi. **Pantulan cahaya** di meja mengkilap
+     berupa gradasi halus sehingga std lokalnya rendah dan tidak ikut.
+
+   ROI adalah gabungan kedua petunjuk itu. Bila region terbesar < 3% foto (koin, kancing, dadu)
+   atau tidak ada region, foto dianggap tidak berisi blister dan sisa obat = 0.
+4. **Cropping & Resampling** (01). Kotak ROI × faktor sampling memberi koordinat foto asli.
 
 ### Tahap B — menghitung obat (potongan blister)
 
-6. **Cek noise → restorasi** (06 + 03). Persentase piksel *impulse* (ekstrem & beda > 60 dari
-   median 3×3) dan noise di 25% blok 8×8 terdatar. Median 3×3 / lowpass 1/32 hanya dijalankan
-   **bila perlu** (di semua foto uji: tidak perlu → langkah ditandai *dilewati*).
-7. **Grayscale & histogram** (05 + 02). ROI dihitung ulang di potongan; statistik histogram.
-8. **Tekstur: std lokal** (03 + 08). `std = sqrt(mean5x5(f²) − mean5x5(f)²)`. Foil bertekstur,
-   obat halus. Otsu membagi halus/kasar; piksel kasar = **contoh foil** → kecerahan foil `Yf` dan
-   kroma foil dipakai sebagai pembanding di langkah berikutnya.
-9. **Top-hat** (09 morfologi graylevel + 03 filter min/maks). `top-hat = f − max(min(f))` dengan SE
-   lebih besar dari obat → seberapa terang piksel **di atas foil di sekitarnya** (tahan lampu tidak
-   rata). Piksel gelap dinaikkan ke 0.85·Yf agar tulisan/kantong kosong tidak merusak perkiraan foil.
-10. **Beda warna dari foil** (05). Jarak Euclid kroma ke kroma foil → obat kuning/krem/merah.
-11. **Kandidat** (02 + 09). `ROI AND halus AND (top-hat > T OR (beda kroma > T AND cukup terang))`,
-    opening 3×3, hole filling (huruf timbul di obat).
-12. **Pelabelan, penilaian & region splitting** (02 + 08 + 09). Label N8. Setiap region diberi
-    deskriptor (luas, keterisian & kelonjongan dari momen) dan dibandingkan dengan **cincin** di
-    sekelilingnya (`dilasi besar − dilasi kecil` = dinding kantong/foil). Aturan:
-    - luas wajar, bentuk rapi (keterisian ≥ 0.82, kelonjongan ≤ 5),
-    - cincin berada di dalam blister dan berwarna foil (menolak tutup botol kuning, jari),
-    - **obat putih**: lebih terang ≥ 15 dari cincin **dan** ≥ 1.14 × kecerahan foil,
-    - **obat berwarna**: beda kroma ≥ 10 dari cincin,
-    - bukan berwarna latar (kantong kosong yang menampakkan meja).
+5. **Restorasi Citra: Median Filter / Lowpass Filter** (06 + 03). Program menghitung persentase piksel impulse dan noise di
+   blok datar. Median 3×3 / lowpass 1/32 hanya diterapkan bila melewati batas. (Sudah diuji:
+   menerapkan filter ke semua foto menurunkan skor dari 19 menjadi 12 foto benar karena tepi obat kabur.)
+6. **Grayscale (Luminance Y) & Histogram** (05 + 02). ROI dihitung ulang di potongan, lalu statistik histogram.
+7. **Simpangan Baku Lokal (Analisis Tekstur)** (03 + 08). Foil bertekstur, obat halus. Piksel kasar dipakai sebagai contoh
+   foil, untuk mendapat kecerahan `Yf` dan kroma foil.
+8. **Top-Hat Transform (Morfologi Graylevel)** (09 + 03). `f − max(min(f))` menunjukkan seberapa terang piksel di atas foil sekitarnya.
+9. **Jarak Kroma (Euclidean Distance Warna)** (05). Jarak kroma ke foil, untuk obat kuning/krem/merah.
+10. **Thresholding, Operasi Logika & Opening** (02 + 09). `ROI AND halus AND (top-hat > T OR beda kroma > T)`, lalu opening dan
+    hole filling.
+11. **Connected Component Labeling, Momen & Region Splitting** (02 + 08 + 09). Label N8, lalu tiap region dinilai
+    dengan momen, soliditas dan **cincin** di sekelilingnya. Aturannya:
+    - bentuk rapi: keterisian elips ≥ 0.82, atau ≥ 0.70 dengan soliditas ≥ 0.93 untuk obat bersudut;
+    - obat putih lebih terang dari cincin dan tidak berwarna;
+    - obat berwarna beda kroma dari cincin;
+    - **bukan obat**: berlubang (stopkontak/kancing), cincinnya warna latar (benda di meja), atau
+      lubang gelap.
 
-    Region yang gagal **dibelah** (region splitting, slide 08) dengan Otsu di dalam region pada
-    fitur yang paling memisahkan (kecerahan, kroma, atau tekstur — dipilih dari η Otsu terbesar),
-    lalu tiap bagian dinilai lagi (maks 3 tingkat).
-13. **Gabung belahan kapsul** (09 closing + 05). Kapsul merah|putih terdeteksi sebagai dua region.
-    Dua region berdekatan yang salah satunya berwarna disatukan dengan closing; dipakai hanya bila
-    hasilnya berbentuk kapsul. Belahan berwarna yang sendirian dilengkapi belahan putihnya.
-14. **Konsistensi ukuran** (09). Luas acuan = median kelompok luas yang paling dominan
-    (0.6–1.67×). Serpihan < 0.4× dan benda > 2.2× acuan ditolak.
-15. **Chain code & deskripsi bentuk** (09). Batas ditelusuri chain code 8 arah; keliling
-    `P = #genap + √2·#ganjil`; kebundaran `4πA/P²`; kelonjongan → bulat / kaplet-oval / kapsul.
-16. **Hasil**. Elips setara dari momen orde 2 (pusat, sumbu a & b, arah θ = ½·atan2(2μ11, μ20−μ02)).
+    Region yang gagal dibelah dengan Otsu (maksimal 3 tingkat).
+12. **Closing Morfologi (Penggabungan Belahan Kapsul)** (09 closing + 05). Dua belahan beda warna disatukan bila hasilnya
+    berbentuk kapsul (kelonjongan 2.2–4).
+13. **Analisis Ukuran (Median) & Deteksi Lubang (Bilangan Euler)** (09):
+    - Luas acuan = median kelompok luas dominan. Serpihan dicoba dilengkapi dengan region
+      tetangganya; yang tetap < 0.4× atau > 2.2× acuan ditolak.
+    - Bila luas benda berlubang > luas obat, yang difoto adalah stopkontak/kancing, sehingga hasilnya 0.
+14. **Chain Code, Convex Hull & Signature (Deskripsi Bentuk)** (09). Chain code 8 arah memberi keliling. Convex hull,
+    signature r(s) (jumlah sudut), kelengkungan sisi dan kelonjongan memberi nama bentuk: bulat,
+    oval, kaplet, kapsul, segitiga, persegi, belah ketupat, segi lima, segi enam, hati.
+15. **Elips Setara dari Momen Orde 2 (Hasil Akhir)**. Elips setara dari momen orde 2 (pusat, sumbu a & b, arah θ).
 
 ## Teori di luar slide (perluasan yang diizinkan)
 
@@ -117,34 +124,19 @@ indeks `y * lebar + x`, tetangga kanan `+1`, tetangga bawah `+lebar` (konsep N4/
 | Deret Taylor arctan | Matematika | Tidak boleh memakai `math` | Rumus deret |
 | DFT / filter frekuensi (materi 04) | — | **Tidak dipakai**: foto uji tidak punya noise periodik, dan DFT Python murni untuk ~300 ribu piksel terlalu lambat | — |
 
-## Hasil uji (18 foto di folder `gambar/`)
+## Hasil uji
 
-Kunci jawaban (`gambar/jawaban.txt`) = jumlah obat yang **terlihat** (obat yang tertutup jari /
-benda lain tidak dihitung). Jalankan `python uji.py`.
+Kunci jawaban (`gambar/jawaban.txt`) = jumlah obat yang **terlihat**. Jalankan `python uji.py`.
 
-| Foto | Kunci | Hasil | Catatan |
-|---|---|---|---|
-| IMG_…080312 | 6 | 6 | |
-| IMG_…080320 | 5 | 5 | |
-| IMG_…080332 | 0 | 0 | semua kantong kosong |
-| IMG_…080346 | 4 | 4 | termasuk kaplet yang tertutup sobekan foil |
-| IMG_…080352 | 4 | **3** | kaplet ke-4 hanya ~25% terlihat (sobekan foil) → ditolak sebagai serpihan |
-| WA 11.18.23 | 10 | 10 | |
-| WA 2.34.27 | 6 | 6 | |
-| WA 3.36.48 | 3 | 3 | foto sangat gelap + jari |
-| WA 3.47.07 (1) | 10 | **9** | satu obat di area bayangan tangan, foil memantulkan warna kain → keluar ROI |
-| WA 3.47.07 | 11 | 11 | dua blister |
-| WA 3.47.20 | 5 | 5 | |
-| WA 3.49.44 | 12 | 12 | dua blister menumpuk, obat putih & krem |
-| WA 3.51.08 | 4 | 4 | tutup botol kuning & benda hitam |
-| WA 3.58.32 | 1 | 1 | kaplet kuning |
-| WA 3.58.32 (2) | 2 | 2 | kapsul merah-putih |
-| WA 3.58.32 (3) | 5 | 5 | kapsul merah-putih |
-| WA 5.32.38 | 5 | 5 | kaplet kuning + kapsul, dua blister |
-| WA 5.32.39 | 2 | 2* | *jumlah benar tetapi **kebetulan**: 2 pantulan plastik terdeteksi, kaplet & kapsul asli terlewat |
-
-**16 dari 18 foto tepat** (total selisih 2 butir), rata-rata ±2 detik per foto. Per butir obat:
-91 dari 95 obat terdeteksi, 2 deteksi palsu (keduanya di foto 5.32.39).
+- **Foto asli berkunci: 19 dari 20 benar** (total selisih 1 butir). Yang salah:
+  - WA 3.47.07 (1): hasil 9 dari 10, karena satu obat ada di bayangan kuat.
+  - WA 5.32.39: jumlahnya benar, tetapi **kebetulan** (2 pantulan plastik terdeteksi, obat asli terlewat).
+- **Foto pantulan cahaya** WA 11.14.53 (1) (meja mengkilap): benar, 1 kapsul. Pantulan di meja dan
+  di kantong kosong tidak dihitung.
+- **Benda bukan obat** (`python uji_negatif/uji_negatif.py`, 16 foto sintetis: stopkontak, saklar,
+  koin, kancing, dadu, keyboard, HP, permen, meja): 16 dari 16 menghasilkan 0.
+- **Bentuk obat** (`python uji_bentuk/uji_bentuk.py`, 16 foto sintetis): jumlah benar di 13 dari 16
+  foto, dan nama bentuk benar untuk 125 dari 141 obat.
 
 ## Keterbatasan & saran pengambilan foto
 

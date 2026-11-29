@@ -38,7 +38,7 @@ def jalankan_terminal(daftar_path):
         print("-" * 78)
         for k, langkah in enumerate(hasil["langkah"]):
             status = "" if langkah["dipakai"] else "  (dilewati)"
-            print(str(k + 1) + ". " + langkah["judul"] + "  [" + langkah["materi"] + "]" + status)
+            print(str(langkah["nomor"]) + ". " + langkah["judul"] + "  [" + langkah["materi"] + "]" + status)
             print("   " + langkah["rumus"])
 
 

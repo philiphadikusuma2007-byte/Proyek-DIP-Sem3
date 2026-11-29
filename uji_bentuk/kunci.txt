@@ -1,0 +1,17 @@
+# nama_file | jumlah obat | bentuk yang benar (dipisah koma bila boleh lebih dari satu)
+01_bulat_putih.jpg|8|bulat
+02_bulat_kuning.jpg|9|bulat
+03_oval_putih.jpg|8|oval
+04_kaplet_putih.jpg|9|kaplet
+05_kapsul_merah_putih.jpg|8|kapsul
+06_kapsul_biru.jpg|9|kapsul,kaplet
+07_softgel_amber.jpg|9|oval
+08_segitiga_merah_muda.jpg|8|segitiga
+09_persegi_oranye.jpg|9|persegi
+10_belah_ketupat_hijau.jpg|8|belah ketupat
+11_segi_lima_kuning.jpg|9|segi lima
+12_segi_enam_putih.jpg|8|segi enam
+13_hati_merah_muda.jpg|9|hati
+14_bulat_coklat_tua.jpg|9|bulat
+15_persegi_putih.jpg|8|persegi
+16_bulat_putih_meja_terang.jpg|9|bulat
