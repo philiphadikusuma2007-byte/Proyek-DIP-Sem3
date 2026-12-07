@@ -1,0 +1,224 @@
+<h1 class="bab" id="bab6"><span class="nomor">BAB 6</span>Tahap B: Memeriksa, Menghitung &amp; Menamai Obat (Langkah 11&ndash;15)</h1>
+
+<p class="lead">Sampai langkah 10, program bekerja per <b>piksel</b>. Mulai langkah 11, program bekerja per
+<b>region</b> (gumpalan): setiap gumpalan diukur, dinilai dengan aturan, dan diputuskan &ldquo;obat&rdquo; atau
+&ldquo;bukan obat&rdquo;. Inilah bagian yang paling banyak aturannya.</p>
+
+<!-- ======================= LANGKAH 11 ======================= -->
+<h2 class="langkah lanjut" id="l11">Langkah 11 &middot; Labeling, Momen &amp; Region Splitting <span class="materi">Materi 02 + 08 + 09</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Setiap gumpalan di mask kandidat diberi <b>nomor</b>, lalu diukur (luas, bentuk, terang, warna) dan dibandingkan dengan
+    <b>cincin</b> di sekelilingnya. Aturan memutuskan &ldquo;ok&rdquo; atau alasan penolakan. Gumpalan yang gagal boleh <b>dibelah</b> lalu dinilai lagi.</div>
+  <div>Masukan</div><div>Mask kandidat (langkah 10) + semua peta (Y, c1, c2, S, std, Yf)</div>
+  <div>Keluaran</div><div>Daftar region <b>diterima</b> dan <b>ditolak</b> (masing-masing dengan alasan)</div>
+  <div>Fungsi</div><div><code>label_region()</code>, <code>deteksi.fitur()</code>, <code>momen()</code>, <code>deteksi.nilai()</code>, <code>deteksi.belah()</code>, <code>deteksi.evaluasi()</code></div>
+</div>
+
+<h3>11a. Labeling (pelabelan region)</h3>
+<p>Komputer belum tahu bahwa mask kandidat berisi &ldquo;10 gumpalan&rdquo;; yang ia punya hanya ribuan piksel bernilai 1.
+<b>Pelabelan</b> memberi <b>nomor yang sama</b> untuk piksel yang saling tersambung (tetangga N8), dengan cara
+<b>flood fill</b>: mulai dari satu piksel, &ldquo;tumpahkan cat&rdquo; ke semua tetangga yang bernilai 1, lalu ke tetangga
+mereka, sampai habis. Lalu cari piksel 1 berikutnya yang belum bernomor, beri nomor baru, dan seterusnya.</p>
+[[gambar:L11_label.jpg|Kiri: mask kandidat (semua putih). Kanan: setelah pelabelan N8, setiap region punya nomor dan warnanya sendiri.
+Foto contoh: [[n:L11_nregion]] region dengan luas &ge; [[n:L11_minluas]] piksel.]]
+[[fungsi:dip.m08_segmentasi.label_region]]
+<ul class="penjelas-kode">
+  <li><b>Bingkai 0</b> (<code>pad</code>): gambar diberi pinggiran 0 selebar 1 piksel sehingga tetangga piksel di tepi tidak perlu dicek &ldquo;keluar gambar atau tidak&rdquo;.</li>
+  <li><b><code>arah</code></b>: daftar loncatan indeks ke tetangga. N4 = atas (&minus;L), bawah (+L), kiri (&minus;1), kanan (+1); N8 = ditambah 4 diagonal.</li>
+  <li><b><code>tumpukan</code></b> (stack): daftar piksel yang tetangganya belum diperiksa. Selama belum kosong, ambil satu, periksa 4/8 tetangganya.</li>
+  <li>Hasil setiap region: <code>luas</code>, daftar <code>piksel</code>, dan kotak pembatas <code>x0, y0, x1, y1</code>.</li>
+</ul>
+
+<h3>11b. Mengukur region: momen, keterisian, kelonjongan</h3>
+<p>Untuk menilai bentuk, setiap region diringkas menjadi beberapa angka (<b>deskriptor</b>, materi 09) dengan
+<b>momen</b>: rata-rata posisi dan sebaran piksel.</p>
+<div class="kotak rumus"><span class="kepala">Rumus momen</span>
+<span class="r">pusat:  cx = rata-rata x,   cy = rata-rata y</span>
+<span class="r">&mu;20 = rata (x-cx)&sup2;    &mu;02 = rata (y-cy)&sup2;    &mu;11 = rata (x-cx)(y-cy)</span>
+<span class="r">&lambda;1,2 = (&mu;20+&mu;02)/2 &plusmn; &radic;( ((&mu;20-&mu;02)/2)&sup2; + &mu;11&sup2; )</span>
+<span class="r">a = 2&radic;&lambda;1,  b = 2&radic;&lambda;2            (setengah sumbu elips setara)</span>
+<span class="r">kelonjongan = a / b       keterisian = luas / (&pi; a b)</span></div>
+<ul>
+  <li><b>Kelonjongan</b> (a/b): 1 = bulat, sekitar 2&ndash;3 = kaplet/kapsul. Lebih dari 5 = garis/serpihan panjang, ditolak.</li>
+  <li><b>Keterisian</b>: seberapa penuh region mengisi elips setaranya. Obat bulat/lonjong yang rapi &asymp; 1. Bentuk aneh
+    (huruf L, U, cincin, dua benda menempel) jauh lebih kecil. Batas: &ge; 0.82.</li>
+  <li>Obat <b>bersudut</b> (segitiga) secara alami keterisiannya lebih rendah (segitiga sama sisi &asymp; 0.83, tergantung sudut).
+    Karena itu ada jalur kedua: keterisian &ge; 0.70 <b>dan</b> <b>soliditas</b> (luas / luas convex hull, Bab 6 langkah 14) &ge; 0.93.</li>
+</ul>
+[[fungsi:dip.m09_representasi.momen]]
+
+<h3>11c. Cincin pembanding: membandingkan obat dengan tetangganya</h3>
+<p>Obat selalu duduk di dalam <b>kantong</b> blister, jadi sekelilingnya adalah dinding kantong atau foil. Program membuat
+<b>cincin</b> di sekitar setiap region dengan dua dilasi, lalu membandingkan region dengan cincinnya:</p>
+<div class="kotak rumus"><span class="kepala">Rumus cincin</span>
+<span class="r">cincin = dilasi(region, 13x13)  AND NOT  dilasi(region, 3x3)       (lebar &asymp; 5 piksel)</span>
+<span class="r">dY = median Y region - median Y cincin           (lebih terang berapa?)</span>
+<span class="r">dK = jarak kroma median region ke median cincin  (beda warna berapa?)</span></div>
+[[gambar:L11_cincin.jpg|Satu obat diperbesar. Hijau = region obat, kuning = cincin pembanding. Untuk obat ini: median Y
+obat = [[n:L11_yin]], median Y cincin = [[n:L11_ycin]], jadi dY = <b>[[n:L11_dy]]</b>; luas [[n:L11_luas]] px, keterisian [[n:L11_isi]],
+kelonjongan [[n:L11_lonjong]].|72]]
+<p>Piksel cincin yang warnanya sama dengan <b>latar</b> (meja yang terlihat lewat kantong sobek atau di pinggir blister)
+<b>tidak dipakai</b> sebagai pembanding. Proporsinya disimpan sebagai <code>cin_latar</code>. Tanpa ini, benda apa pun di atas
+meja gelap akan tampak &ldquo;lebih terang dari sekitarnya&rdquo;.</p>
+[[fungsi:deteksi.fitur]]
+
+<h3>11d. Aturan keputusan <code>nilai()</code></h3>
+<p>Aturan diperiksa <b>berurutan</b>; aturan pertama yang gagal menjadi <b>alasan penolakan</b>. Tabel lengkap setiap alasan
+dan contoh fotonya ada di <b>Bab 8</b>.</p>
+[[fungsi:deteksi.nilai]]
+<div class="kotak contoh"><span class="kepala">Contoh: obat di foto utama lolos semua aturan</span>
+luas [[n:L11_luas]] (cukup besar, &le; 12% blister) &rarr; tidak berlubang &rarr; keterisian [[n:L11_isi]] &ge; 0.82 dan kelonjongan [[n:L11_lonjong]] &le; 5 &rarr;
+cincin di dalam blister dan berwarna foil &rarr; tidak dikelilingi latar &rarr; Y [[n:L11_yin]] tidak gelap &rarr;
+<b>terang</b>: dY = [[n:L11_dy]] &ge; 15 <b>dan</b> Y = [[n:L11_yin]] &ge; 1.14&middot;Yf = [[n:L11_tf]] <b>dan</b> S kecil &rarr; tidak mirip latar &rarr; <b>&ldquo;ok&rdquo;</b>.</div>
+<p>Contoh nilai fitur dari foto yang lebih sulit (<i>[[n:R6_nama]]</i>):</p>
+[[h:tabel_fitur]]
+<p>Dua baris terakhir ditolak karena <b>bentuk</b>: keterisiannya rendah (0.74 dan 0.53) dan kelonjongannya tidak wajar. Itu
+adalah pantulan foil memanjang dan potongan kantong, bukan obat.</p>
+[[gambar:L11_alasan.jpg|Tampilan GUI dengan &ldquo;tampilkan region ditolak&rdquo;: elips hijau bernomor = diterima, lingkaran merah
+putus-putus = ditolak beserta alasannya.|86]]
+
+<h3>11e. Region splitting: membelah region yang gagal</h3>
+<p>Kadang satu gumpalan adalah <b>obat + pantulan foil</b> yang menempel, sehingga bentuknya aneh dan ditolak. Daripada
+dibuang, region itu <b>dibelah dua</b> (region splitting, materi 08): Otsu dijalankan <b>hanya pada piksel region itu</b>
+untuk tiga fitur (kecerahan, kroma, tekstur), lalu dipilih fitur yang paling memisahkan, yaitu yang nilai
+<code>&eta; = &sigma;B&sup2; / &sigma;total&sup2;</code>-nya terbesar. Setiap belahan dirapikan (opening 3&times;3), dilabeli lagi,
+dan <b>dinilai ulang</b> dengan aturan yang sama. Pembelahan boleh berulang sampai 3 tingkat.</p>
+[[gambar:L11_belah.jpg|Contoh dari foto <i>[[n:L11b_foto]]</i>. (a) Dua obat dan pantulan foil di antaranya. (b) Ketiganya terbaca sebagai SATU region
+([[n:L11b_luas]] px) dan ditolak &ldquo;[[n:L11b_alasan]]&rdquo;. (c) Dibelah dengan Otsu pada <b>[[n:L11b_fitur]]</b>: [[n:L11b_bagian]].
+Dua obat (hijau) lolos, pantulan (abu-abu) tetap ditolak.]]
+[[fungsi:deteksi.evaluasi]]
+<ul class="penjelas-kode">
+  <li><code>evaluasi</code> adalah fungsi <b>rekursif</b>: ia memanggil dirinya sendiri untuk setiap belahan, dengan <code>tingkat + 1</code>.</li>
+  <li>Hanya alasan <code>bentuk</code>, <code>kontras</code>, <code>latar</code>, <code>besar</code> yang boleh dibelah, dan regionnya harus cukup besar (&ge; 3&times; luas minimal).</li>
+  <li>Belahan dari tingkat terdalam (3) yang lolos diberi alasan <b>&ldquo;serpihan&rdquo;</b>: terlalu kecil untuk dipercaya sebagai obat sendiri,
+    tetapi masih boleh dipakai sebagai belahan kapsul di langkah 12.</li>
+</ul>
+<div class="kotak kapan"><span class="kepala">Kapan labeling, momen, dan splitting dipakai?</span>
+<b>Labeling</b> dipakai setiap kali kita ingin <b>menghitung</b> atau mengukur objek satu per satu (sel, koin, kendaraan).
+<b>Momen</b> untuk meringkas bentuk dan arah objek. <b>Region splitting</b> bila objek yang menempel perlu dipisah berdasarkan
+perbedaan sifat di dalamnya.</div>
+
+<!-- ======================= LANGKAH 12 ======================= -->
+<h2 class="langkah" id="l12">Langkah 12 &middot; Closing: Menyatukan Belahan Kapsul <span class="materi">Materi 09 + 05</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Kapsul dua warna (merah | putih) terbaca sebagai <b>dua</b> region. Dua region yang cocok disatukan dengan <b>closing</b>.</div>
+  <div>Syarat</div><div>satu berwarna, satu tidak; luas sebanding (0.4&ndash;2.5&times;); berdekatan; hasil closing = 1 region yang keterisiannya &ge; 0.88 dan kelonjongan 2.2&ndash;4</div>
+  <div>Fungsi</div><div><code>deteksi.gabung_kapsul()</code> &rarr; <code>coba_gabung()</code> &rarr; <code>closing()</code>, <code>isi_lubang()</code>, <code>momen()</code></div>
+</div>
+<p>Belahan merah ditemukan lewat <b>warna</b> (langkah 9), belahan putih lewat <b>terang</b> (langkah 8). Di antara keduanya ada garis sambungan
+yang gelap, jadi keduanya terpisah. Tanpa langkah ini, satu kapsul akan dihitung <b>dua</b>.</p>
+<p><b>Closing = dilasi lalu erosi.</b> Dilasi menebalkan kedua belahan sampai celahnya tertutup; erosi menipiskannya kembali ke
+ukuran semula, tetapi celah yang sudah tertutup <b>tidak terbuka lagi</b>. Slide materi 09 menyebut closing untuk
+&ldquo;menggabungkan 2 objek yang salah terpisah menjadi sebuah objek yang benar&rdquo;.</p>
+[[gambar:L12_closing.png|Contoh kotak-kotak: (a) dua belahan dengan celah 2 piksel, (b) dilasi 5&times;5: menebal dan menyatu (biru muda =
+piksel tambahan), (c) erosi 5&times;5: kembali ke ukuran semula, tetapi celah tetap terisi = <b>satu region</b>.]]
+[[gambar:L12_kapsul.jpg|Foto nyata (<i>[[n:L12_foto]]</i>): (a) kapsul merah-putih, (b) langkah 11 menemukan dua bagian terpisah,
+(c) langkah 12 menyatukannya (kuning). Gabungan berkelonjongan [[n:L12_lonjong]] dan keterisian [[n:L12_isi]] &rarr; bentuk kapsul yang rapi.|90]]
+<p>Ada dua jalur penggabungan: (1) dua region yang <b>sama-sama diterima</b> ternyata dua belahan, dan (2) belahan
+<b>berwarna</b> yang diterima sendirian dicarikan pasangan putihnya di antara region yang <b>ditolak</b> (belahan putih
+kadang tidak cukup terang dari foil sehingga ditolak &ldquo;kontras&rdquo;).</p>
+[[fungsi:deteksi.coba_gabung]]
+<ul class="penjelas-kode">
+  <li><code>berwarna(a) == berwarna(b)</code> &rarr; tolak: dua belahan kapsul harus <b>beda</b> warna (dua tablet putih bersebelahan tidak boleh digabung).</li>
+  <li><code>celah</code> = jarak maksimal yang boleh ditutup, sebanding dengan lebar belahan. Ukuran SE closing = <code>2&middot;celah + 1</code>.</li>
+  <li>Hasil gabungan <b>harus</b> berbentuk kapsul (keterisian dan kelonjongan). Obat merah + pantulan di sebelahnya tidak akan lolos.</li>
+</ul>
+
+<!-- ======================= LANGKAH 13 ======================= -->
+<h2 class="langkah" id="l13">Langkah 13 &middot; Ukuran, Benda Berlubang &amp; Cek Foil <span class="materi">Materi 09 + 03</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Tiga pemeriksaan terakhir: (1) ukurannya wajar dibanding obat lain? (2) apakah ini benda <b>berlubang</b> seperti stopkontak?
+    (3) apakah foto ini benar-benar <b>blister</b> (ada foil)?</div>
+  <div>Keluaran</div><div>Daftar obat final, atau 0 bila foto bukan blister</div>
+  <div>Fungsi</div><div><code>deteksi.ukuran_acuan()</code>, <code>lengkapi_serpihan()</code>, bagian akhir <code>analisis_data()</code></div>
+</div>
+<h3>(1) Konsistensi ukuran</h3>
+<p>Obat dalam satu blister <b>sejenis</b>, jadi ukurannya mirip. Program mencari <b>luas acuan</b>: untuk setiap region, kumpulkan region
+lain yang luasnya 0.6&ndash;1.67 kali; kelompok dengan <b>total luas terbesar</b> menang, dan acuannya = <b>median</b> luas kelompok itu.
+Region &lt; 0.4&times; acuan (serpihan) atau &gt; 2.2&times; acuan (bukan satu obat) ditolak.</p>
+[[gambar:L13_ukuran.png|Luas setiap obat di foto contoh (diurutkan). Garis biru = acuan [[n:L13_acuan]] px; garis merah = batas
+0.4&times; ([[n:L13_kecil]] px) dan 2.2&times; ([[n:L13_besar]] px). Semua obat berada di antara kedua batas.|80]]
+[[fungsi:deteksi.ukuran_acuan]]
+<p>Sebelum serpihan kecil dibuang, program mencoba <b>melengkapinya</b>: region ditolak yang <b>menempel</b> padanya digabung satu per satu,
+dan gabungan hanya dipakai bila lolos <b>semua</b> aturan <code>nilai()</code>. Ini menolong obat yang terpecah oleh pantulan atau huruf timbul.</p>
+
+<h3>(2) Benda berlubang (bilangan Euler)</h3>
+<p>Tablet dan kapsul adalah benda <b>padat</b>: tidak punya lubang. Dalam istilah materi 09, <b>bilangan Euler</b>-nya 1
+(1 objek, 0 lubang). Stopkontak, kancing, dan dadu justru punya <b>lubang gelap</b> di tengah bagian terangnya. Region yang lebih
+dari 1% pikselnya &ldquo;lubang&rdquo; (Y &lt; 0.5&times; Y region dan tidak berwarna) ditolak <b>&ldquo;berlubang&rdquo;</b>. Bila
+<b>luas semua region berlubang &gt; luas semua obat</b>, yang difoto adalah benda berlubang itu &rarr; <b>sisa obat = 0</b>.</p>
+[[gambar:L13_lubang.jpg|Stopkontak sintetis: region terang dengan lubang gelap. [[n:L13_lubang]]% piksel region utama berupa lubang,
+jauh di atas batas 1%. Hasil: &ldquo;[[n:L13_alasan_lb]]&rdquo;.|86]]
+
+<h3>(3) Cek foil: apakah ini blister?</h3>
+<p>Angka <b>area foil</b> dari langkah 7 dipakai di sini. Blister asli punya foil bertekstur yang luas (foto contoh [[n:F_utama]]%). Bila area foil
+<b>&lt; 10%</b>, permukaan benda di foto licin (plastik stopkontak, saklar) atau berwarna (domino, kemasan cetak) &rarr; <b>bukan blister,
+sisa obat = 0</b>. Aturan ini yang membuat foto stopkontak asli ([[n:F_stop]]%) dan domino ([[n:F_domino]]%) dijawab 0.</p>
+[[potong:deteksi.py|berlubang = [d for d in tolak if d["alasan"] == "berlubang"]|22]]
+
+<!-- ======================= LANGKAH 14 ======================= -->
+<h2 class="langkah" id="l14">Langkah 14 &middot; Chain Code, Convex Hull &amp; Signature <span class="materi">Materi 09</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Pinggiran setiap obat ditelusuri dan dicatat sebagai <b>kode arah</b>. Dari situ dihitung keliling, selubung cembung,
+    dan grafik jarak pusat&ndash;pinggir untuk <b>menamai bentuk</b>.</div>
+  <div>Keluaran</div><div>Untuk setiap obat: keliling, kebundaran, soliditas, jumlah sudut, nama bentuk (bulat, kaplet, oval, kapsul, segitiga, persegi, belah ketupat, segi lima, segi enam, hati)</div>
+  <div>Fungsi</div><div><code>chain_code()</code>, <code>keliling()</code>, <code>selubung_cembung()</code>, <code>signature()</code>, <code>hitung_puncak()</code>, <code>deteksi.nama_bentuk()</code></div>
+</div>
+<h3>Chain code (kode rantai) 8 arah</h3>
+<p>Mulai dari piksel paling atas-kiri, program berjalan menyusuri pinggir region (berlawanan arah jarum jam). Setiap langkah ke tetangga
+dicatat dengan angka 0&ndash;7 sesuai arahnya. Deretan angka ini <b>mewakili seluruh bentuk</b> hanya dengan sedikit data.</p>
+<div class="kotak rumus"><span class="kepala">Arah chain code dan keliling</span>
+<span class="r">3 2 1        kode genap (0,2,4,6) = langkah lurus   = 1</span>
+<span class="r">4 x 0        kode ganjil (1,3,5,7) = langkah diagonal = &radic;2</span>
+<span class="r">5 6 7        keliling P = #genap + &radic;2 &middot; #ganjil</span></div>
+[[gambar:L14_chain.png|Kiri: 8 arah chain code (sumbu y gambar mengarah ke bawah). Kanan: region kecil ditelusuri mulai dari bintang;
+kodenya <b>[[n:L14_kode]]</b>.|88]]
+<div class="kotak contoh"><span class="kepala">Contoh hitungan keliling</span>
+Kode [[n:L14_kode]] berisi [[n:L14_genap]] kode genap dan [[n:L14_ganjil]] kode ganjil.<br>
+P = [[n:L14_genap]] + [[n:L14_ganjil]] &times; 1.414 = <b>[[n:L14_P]]</b> piksel. Dari P dan luas A dihitung <b>kebundaran</b> 4&pi;A/P&sup2;
+(1 = lingkaran sempurna).</div>
+[[fungsi:dip.m09_representasi.chain_code]]
+[[fungsi:dip.m09_representasi.keliling]]
+
+<h3>Convex hull dan soliditas</h3>
+<p><b>Convex hull</b> (selubung cembung) = bentuk karet gelang yang dililitkan di luar region. Obat normal itu cembung, jadi luasnya
+hampir sama dengan luas hull: <b>soliditas = luas / luas hull &asymp; 1</b>. Bentuk dengan lekukan (huruf L, dua benda menempel, atau obat
+berbentuk <b>hati</b>) punya soliditas lebih rendah. Lekukan terdalam terhadap hull dipakai untuk mengenali bentuk hati.</p>
+
+<h3>Signature r(s): menghitung sudut</h3>
+<p><b>Signature</b> = grafik <b>jarak dari pusat ke pinggir</b> saat kita berjalan mengelilingi pinggir. Lingkaran menghasilkan garis datar;
+setiap <b>sudut</b> poligon menghasilkan <b>puncak</b> (sudut paling jauh dari pusat). Jadi segitiga = 3 puncak, persegi = 4, dan seterusnya.
+Grafik dihaluskan (rata-rata bergerak), lalu puncak dihitung bila menonjol, jaraknya teratur, dan sisi di antaranya lurus.</p>
+[[gambar:L14_signature.png|Atas: obat bulat, segitiga, persegi, hati dengan titik puncaknya (merah). Bawah: signature masing-masing.
+Bulat hampir datar (puncak kecil tidak dihitung sebagai sudut), segitiga 3 puncak tinggi, persegi 4 puncak, hati 3 puncak dengan lekukan.]]
+[[fungsi:dip.m09_representasi.signature]]
+<h3>Aturan nama bentuk</h3>
+[[fungsi:deteksi.nama_bentuk]]
+<ul class="penjelas-kode">
+  <li>Urutan aturan penting: kapsul &rarr; hati &rarr; bentuk lonjong (kapsul/kaplet/oval) &rarr; jumlah sudut.</li>
+  <li><b>Kaplet vs oval</b>: luas / (panjang &times; lebar). Kaplet bersisi lurus sehingga hampir mengisi kotak (&ge; 0.80); oval &asymp; &pi;/4 = 0.785.</li>
+  <li><b>Persegi vs belah ketupat</b>: kedua diagonal persegi sama panjang; belah ketupat diagonalnya beda &ge; 1.2&times;.</li>
+</ul>
+[[gambar:L14_semua_bentuk.jpg|Hasil penamaan pada 16 foto uji bentuk sintetis (folder <code>uji_bentuk/</code>): bulat, oval, kaplet, kapsul,
+segitiga, persegi, belah ketupat, segi lima, segi enam, dan hati. Program menghitung semua obat dengan benar di ke-16 foto ini.]]
+
+<!-- ======================= LANGKAH 15 ======================= -->
+<h2 class="langkah" id="l15">Langkah 15 &middot; Elips Setara &amp; Hasil Akhir <span class="materi">Materi 09</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Setiap obat digambar sebagai <b>elips</b> yang ukuran dan kemiringannya dihitung dari momen, lalu diberi nomor. Jumlahnya = sisa obat.</div>
+  <div>Keluaran</div><div><b>SISA OBAT = [[n:L15_jumlah]]</b> ([[n:L15_bentuk]]) untuk foto contoh</div>
+</div>
+<p><b>Elips setara</b> adalah elips yang punya momen orde 2 sama dengan region: pusatnya sama, sebarannya sama, arahnya sama.
+Elips ini mengikuti bentuk obat (bulat &rarr; lingkaran, kaplet &rarr; elips panjang) dan kemiringannya.</p>
+<div class="kotak rumus"><span class="kepala">Rumus</span>
+<span class="r">pusat = (cx, cy);   a = 2&radic;&lambda;1;   b = 2&radic;&lambda;2</span>
+<span class="r">&theta; = &frac12; &middot; atan2( 2&mu;11, &mu;20 - &mu;02 )       (arah sumbu panjang)</span></div>
+<div class="kotak contoh"><span class="kepala">Contoh angka (satu obat di foto contoh)</span>
+&mu;20 = [[n:L15_m20]], &mu;02 = [[n:L15_m02]], &mu;11 = [[n:L15_m11]] &rarr; a = [[n:L15_a]] px, b = [[n:L15_b]] px, kelonjongan [[n:L15_lonjong]] (hampir bulat),
+keterisian [[n:L15_isi]]. Pusat ([[n:L15_cx]], [[n:L15_cy]]), &theta; = [[n:L15_sudut]]&deg;. Karena a &asymp; b, sudut tidak terlalu berarti untuk obat bulat;
+untuk kaplet dan kapsul sudut inilah yang membuat elips ikut miring.</div>
+[[gambar:L15_elips.jpg|Kiri: satu obat diperbesar dengan elips setaranya: pusat (kuning), setengah sumbu panjang a (merah) dan pendek b (biru).
+Kanan: hasil akhir, semua obat ditandai elips hijau dan nomor.]]
+<p>Penomoran diurutkan per <b>baris</b> lalu per <b>kolom</b> (atas ke bawah, kiri ke kanan), supaya mudah dicocokkan dengan blister.</p>
+<p>Fungsi <code>dip.dasar.arctan2()</code> dan <code>akar()</code> adalah pembungkus <code>math.atan2</code> dan <code>math.sqrt</code>.
+Ini satu-satunya tempat library <code>math</code> dipakai (diizinkan aturan proyek).</p>

@@ -1,0 +1,86 @@
+<h1 class="bab" id="bab1"><span class="nomor">BAB 1</span>Program Ini Sebenarnya Ngapain?</h1>
+
+<p class="lead">Singkatnya: kita memotret kemasan obat (blister) dengan HP, lalu program menghitung
+<b>berapa butir obat yang masih ada</b> di dalamnya. Semuanya dilakukan dengan rumus pengolahan citra yang
+bisa dihitung dengan tangan, tanpa &ldquo;kecerdasan buatan&rdquo; yang dilatih.</p>
+
+<h2 id="b1-1">1.1 Masukan dan keluaran program</h2>
+<p><b>Masukan</b> program hanya satu: sebuah file foto (JPG/PNG) berisi blister obat. Fotonya boleh
+miring, lampunya boleh tidak rata, latarnya boleh meja kayu atau kain. <b>Keluarannya</b> adalah:</p>
+<ul>
+  <li><b>Jumlah sisa obat</b> (angka). Untuk foto di bawah, hasilnya <b>[[n:utama_jumlah]]</b>.</li>
+  <li><b>Letak dan bentuk setiap obat</b>: ditandai elips hijau bernomor, dan diberi nama bentuk (bulat, kaplet,
+    kapsul, segitiga, dll.).</li>
+  <li><b>Daftar region yang ditolak</b> beserta alasannya (misalnya &ldquo;kantong kosong&rdquo;, &ldquo;pantulan&rdquo;, &ldquo;berlubang&rdquo;).</li>
+  <li><b>15 langkah penjelasan</b>: setiap langkah punya gambar, rumus, dan angka asli dari foto itu. Inilah yang
+    ditampilkan di jendela program (GUI).</li>
+</ul>
+[[gambar:b1_masukan_keluaran.jpg|Kiri: foto asli dari HP (<i>[[n:utama_nama]]</i>). Kanan: hasil program. Setiap
+obat yang ditemukan diberi elips hijau dan nomor. Foto ini dipakai sebagai <b>contoh utama</b> di seluruh dokumen.]]
+
+<h2 id="b1-2">1.2 Ide dasarnya: meniru cara mata manusia</h2>
+<p>Coba bayangkan bagaimana <b>kita</b> menghitung obat di blister. Tanpa sadar, otak kita melakukan beberapa hal:</p>
+<ol>
+  <li><b>Mencari kemasannya dulu</b>: &ldquo;oh, blisternya ada di tengah meja&rdquo;. Kita tidak memperhatikan meja.</li>
+  <li><b>Membedakan foil dan obat</b>: foil aluminium itu perak, berpola timbul, dan agak kasar. Obat itu
+    halus, biasanya lebih putih/terang atau berwarna (kuning, merah, krem).</li>
+  <li><b>Mengecek apakah itu benar obat</b>: bentuknya bulat/lonjong rapi, ukurannya mirip obat lain, dan
+    letaknya di dalam kantong. Kantong kosong yang sobek atau pantulan lampu tidak dihitung.</li>
+  <li><b>Menghitung</b>: satu, dua, tiga, &hellip;</li>
+</ol>
+<p>Program melakukan hal yang <b>sama persis</b>, tetapi setiap &ldquo;feeling&rdquo; diganti dengan rumus:</p>
+<table class="lebar">
+  <tr><th style="width:34%">Yang dilakukan mata kita</th><th>Yang dilakukan program</th><th style="width:13%">Langkah</th></tr>
+  <tr><td>Mencari kemasan</td><td>Memisahkan warna latar (meja) dari benda lain, plus mencari area bertekstur foil</td><td>1 &ndash; 4</td></tr>
+  <tr><td>&ldquo;Foil itu kasar, obat itu halus&rdquo;</td><td>Mengukur kekasaran setiap titik dengan <b>simpangan baku lokal</b></td><td>7</td></tr>
+  <tr><td>&ldquo;Obat lebih putih dari foil&rdquo;</td><td>Membandingkan terang setiap titik dengan foil di sekitarnya (<b>top-hat</b>)</td><td>8</td></tr>
+  <tr><td>&ldquo;Obat warnanya beda&rdquo;</td><td>Mengukur <b>jarak warna</b> setiap titik ke warna foil</td><td>9</td></tr>
+  <tr><td>Melihat &ldquo;gumpalan&rdquo; satu per satu</td><td>Memberi nomor setiap kelompok titik yang tersambung (<b>labeling</b>)</td><td>10 &ndash; 11</td></tr>
+  <tr><td>&ldquo;Bentuknya rapi, ukurannya wajar?&rdquo;</td><td>Menghitung <b>momen, keterisian, kelonjongan, luas</b> lalu memakai aturan</td><td>11 &ndash; 13</td></tr>
+  <tr><td>&ldquo;Ini bulat, itu kapsul&rdquo;</td><td>Menelusuri pinggiran (<b>chain code</b>) dan menghitung sudut (<b>signature</b>)</td><td>14</td></tr>
+  <tr><td>Menghitung</td><td>Menghitung region yang lolos dan menggambar <b>elips setara</b></td><td>15</td></tr>
+</table>
+
+<h2 id="b1-3">1.3 Aturan proyek: tanpa machine learning</h2>
+<p><b>Machine learning (ML)</b> adalah cara membuat program dengan memberi banyak contoh (data latih), lalu
+komputer &ldquo;belajar sendiri&rdquo; mencari polanya (contoh: jaringan saraf, k-means, SVM). Hasilnya sulit
+dijelaskan karena aturannya tersembunyi di dalam ribuan angka bobot.</p>
+<p>Proyek ini <b>dilarang</b> memakai ML. Semua keputusan program berupa <b>aturan yang bisa dibaca</b>, misalnya
+&ldquo;region diterima sebagai obat putih bila lebih terang minimal 15 dari sekelilingnya&rdquo;. Angka 15 itu
+dipilih manusia dari pengamatan foto uji, lalu <b>ditulis tetap</b> di kode. Program tidak pernah mengubah
+angka itu sendiri.</p>
+<div class="kotak ringkas"><span class="kepala">Aturan yang harus dipenuhi program</span>
+<ul>
+  <li><b>Tanpa machine learning</b>: tidak ada data latih, model, atau klasifikasi terlatih.</li>
+  <li><b>Pengolahan citra ditulis sendiri</b> dengan Python murni: <code>deteksi.py</code> dan folder <code>dip/</code>
+    tidak memakai numpy, OpenCV, scipy, atau library pengolahan citra lain.</li>
+  <li><b>Library <code>math</code> boleh</b> (aturan baru), dan hanya dipakai di <code>dip/dasar.py</code> untuk
+    <code>sqrt</code>, <code>atan2</code>, <code>acos</code>, <code>cos</code>, <code>pi</code>.</li>
+  <li><b>Library lain hanya untuk input dan tampilan</b>: Pillow untuk membuka file foto (<code>masukan.py</code>),
+    tkinter + matplotlib untuk jendela (<code>tampilan.py</code>).</li>
+</ul></div>
+<p>Contoh: Otsu (langkah 2) memilih angka batas secara otomatis untuk setiap foto. Apakah itu ML? <b>Bukan.</b>
+Otsu adalah rumus statistik biasa yang dihitung dari histogram foto itu sendiri. Ia tidak memakai foto lain
+dan tidak &ldquo;belajar&rdquo;. Hasilnya bisa dihitung ulang dengan tangan.</p>
+
+<h2 id="b1-4">1.4 Cara membaca dokumen ini</h2>
+<p>Dokumen ini disusun dari yang paling dasar ke yang paling rinci:</p>
+<ul>
+  <li><b>Bab 2</b>: dasar citra digital (piksel, RGB, grayscale, mask, tetangga). Baca dulu bila masih baru.</li>
+  <li><b>Bab 3</b>: <b>gambar besar</b> seluruh program: file apa saja, siapa memanggil siapa, dan 15 langkahnya.</li>
+  <li><b>Bab 4 &ndash; 6</b>: penjelasan <b>setiap langkah</b> secara rinci, lengkap dengan gambar sebelum/sesudah,
+    rumus, contoh angka, dan kode programnya.</li>
+  <li><b>Bab 7</b>: <b>kamus teknik</b>. Setiap teknik DIP yang dipakai dijelaskan dengan format yang sama: apa itu,
+    apa yang berubah, kegunaan, kapan dipakai, dan contoh.</li>
+  <li><b>Bab 8</b>: aturan keputusan dan studi kasus (blister, kapsul, stopkontak, domino, koin).</li>
+  <li><b>Bab 9</b>: teknik yang <b>tidak</b> dipakai (misalnya bitplane slicing) dan alasannya.</li>
+  <li><b>Bab 10</b>: hasil uji, keterbatasan, glosarium istilah, dan daftar semua fungsi.</li>
+</ul>
+<p>Di dalam teks ada beberapa kotak berwarna dengan arti tetap:</p>
+<div class="kotak ide"><span class="kepala">Analogi / bayangkan</span>Penjelasan dengan contoh sehari-hari supaya mudah dibayangkan.</div>
+<div class="kotak rumus"><span class="kepala">Rumus</span><span class="r">rumus yang dipakai program, ditulis seperti di kode</span></div>
+<div class="kotak contoh"><span class="kepala">Contoh angka</span>Perhitungan dengan angka asli dari foto contoh.</div>
+<div class="kotak kapan"><span class="kepala">Kapan dipakai?</span>Kegunaan teknik ini dan kapan cocok / tidak cocok dipakai.</div>
+<div class="kotak awas"><span class="kepala">Perhatian</span>Hal yang sering membuat bingung atau keterbatasan program.</div>
+<p>Potongan kode selalu diberi <b>nama file dan nomor baris</b>, jadi kamu bisa membuka file aslinya dan mencocokkan.
+Kode diambil otomatis dari file program saat PDF ini dibuat, sehingga selalu sama dengan kode terbaru.</p>

@@ -13,81 +13,45 @@
 #   * SAMPLING (digitisasi koordinat, materi 01): foto HP 12 megapiksel
 #     terlalu besar untuk dihitung dengan Python murni, jadi diambil 1 blok
 #     f x f piksel menjadi 1 piksel.
-#   * Fungsi matematika dasar (akar, arctan, arccos) ditulis sendiri karena
-#     program pengolahan citra TIDAK BOLEH memakai library apa pun
-#     (termasuk modul math).
+#   * Fungsi matematika dasar (akar, arctan, arccos, cos) memakai modul
+#     standar `math` (DIIZINKAN: hanya fungsi matematika seperti sqrt, atan2,
+#     cos, pi). Library pengolahan citra / array (numpy, opencv, scipy,
+#     scikit-image, dll.) TETAP TIDAK BOLEH: semua rumus DIP ditulis sendiri.
 #
-# File ini TIDAK meng-import apa pun.
+# Satu-satunya import di file ini: math (fungsi matematika standar Python).
 # =============================================================================
+import math
 
-PI = 3.141592653589793
+PI = math.pi
 
 
 # ----------------------------------------------------------------------------
-# MATEMATIKA DASAR (tanpa modul math)
+# MATEMATIKA DASAR (modul math: hanya fungsi matematika, bukan pengolahan citra)
 # ----------------------------------------------------------------------------
 def akar(x):
-    # akar kuadrat = x pangkat 1/2. Operator ** adalah operator bawaan
-    # bahasa Python (bukan library).
+    # akar kuadrat; nilai <= 0 (mis. -0.0000001 karena pembulatan) -> 0
     if x <= 0:
         return 0.0
-    return x ** 0.5
-
-
-def arctan(z):
-    # arctan(z) dengan DERET TAYLOR:
-    #     arctan(z) = z - z^3/3 + z^5/5 - z^7/7 + ...
-    # Deret ini hanya cepat konvergen untuk |z| kecil, jadi z diperkecil dulu:
-    #   (1) bila |z| > 1 :  arctan(z) = PI/2 - arctan(1/z)
-    #   (2) rumus setengah sudut (dipakai 2x):
-    #         arctan(z) = 2 * arctan( z / (1 + sqrt(1 + z^2)) )
-    #       setelah 2x, |z| <= tan(PI/16) = 0.199, cukup 15 suku deret.
-    tanda = 1.0
-    if z < 0:
-        tanda = -1.0
-        z = -z
-    dibalik = False
-    if z > 1.0:
-        z = 1.0 / z
-        dibalik = True
-    z = z / (1.0 + (1.0 + z * z) ** 0.5)       # setengah sudut ke-1
-    z = z / (1.0 + (1.0 + z * z) ** 0.5)       # setengah sudut ke-2
-    hasil = 0.0
-    suku = z                                   # z^1, -z^3, z^5, ...
-    z2 = z * z
-    n = 1
-    while n < 30:
-        hasil += suku / n
-        suku = -suku * z2
-        n += 2
-    hasil = hasil * 4.0                        # dikali 2 dua kali
-    if dibalik:
-        hasil = PI / 2 - hasil
-    return tanda * hasil
+    return math.sqrt(x)
 
 
 def arctan2(y, x):
     # sudut vektor (x, y) dalam radian, rentang -PI .. PI
-    if x > 0:
-        return arctan(y / x)
-    if x < 0:
-        if y >= 0:
-            return arctan(y / x) + PI
-        return arctan(y / x) - PI
-    if y > 0:
-        return PI / 2
-    if y < 0:
-        return -PI / 2
-    return 0.0
+    return math.atan2(y, x)
 
 
 def arccos(x):
-    # cos^-1(x) = arctan2( sqrt(1 - x^2), x )   untuk -1 <= x <= 1
+    # cos^-1(x) untuk -1 <= x <= 1 (dijepit supaya aman dari pembulatan)
     if x > 1.0:
         x = 1.0
     if x < -1.0:
         x = -1.0
-    return arctan2(akar(1.0 - x * x), x)
+    return math.acos(x)
+
+
+def kosinus(x):
+    # cos(x), x dalam radian
+    return math.cos(x)
 
 
 def nilai_tengah(daftar):

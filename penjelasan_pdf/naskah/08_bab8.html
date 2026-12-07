@@ -1,0 +1,65 @@
+<h1 class="bab" id="bab8"><span class="nomor">BAB 8</span>Aturan Keputusan &amp; Studi Kasus</h1>
+
+<p class="lead">Hasil &ldquo;0&rdquo; atau &ldquo;10&rdquo; selalu bisa dijelaskan: setiap region yang ditolak punya <b>alasan</b>, dan setiap
+foto yang dijawab 0 punya <b>kalimat alasan</b>. Bab ini mengumpulkan semua alasan itu dan menunjukkan contohnya pada foto nyata.</p>
+
+<h2 id="b8-1">8.1 Daftar lengkap alasan penolakan region</h2>
+<p>Alasan di bawah ini muncul sebagai label merah di GUI (pilihan &ldquo;tampilkan region ditolak&rdquo;). Urutan tabel = urutan
+pemeriksaan di program; aturan pertama yang gagal menjadi alasannya.</p>
+<table class="lebar kecil">
+  <tr><th style="width:15%">Alasan</th><th style="width:37%">Aturan (kapan ditolak)</th><th>Arti dalam bahasa sehari-hari / contoh</th></tr>
+  <tr><td><b>kecil</b></td><td>luas &lt; max(100 px, 0.15% blister)</td><td>Bintik terlalu kecil untuk sebuah obat: remah, titik pantulan.</td></tr>
+  <tr><td><b>berlubang</b></td><td>&gt; 1% piksel berupa lubang gelap tak berwarna (Y &lt; 0.5&times; Y region)</td><td>Obat itu padat. Lubang = stopkontak, kancing, titik dadu.</td></tr>
+  <tr><td><b>besar</b></td><td>luas &gt; 12% luas blister</td><td>Satu obat tidak mungkin sebesar itu: gabungan banyak benda, pantulan lebar.</td></tr>
+  <tr><td><b>bentuk</b></td><td>keterisian &lt; 0.82 (atau &lt; 0.70 / soliditas &lt; 0.93), atau kelonjongan &gt; 5</td><td>Bentuk tidak rapi: L, U, garis, dua benda menempel.</td></tr>
+  <tr><td><b>luar</b></td><td>&lt; 60% cincin di dalam blister, atau warna cincin &ne; foil (beda kroma &gt; 20)</td><td>Benda tidak duduk di dalam kantong blister (misalnya di pinggir atau di atas kertas berwarna).</td></tr>
+  <tr><td><b>di latar</b></td><td>&gt; 30% cincin berwarna latar</td><td>Benda dikelilingi meja/dinding, bukan foil.</td></tr>
+  <tr><td><b>gelap</b></td><td>Y region &lt; 0.45&times; Y cincin dan tidak berwarna</td><td>Jauh lebih gelap dari sekitarnya: lubang, bayangan, kantong kosong gelap.</td></tr>
+  <tr><td><b>tepi gelap</b></td><td>Y cincin &lt; 0.4&times; Y region</td><td>Benda terang di atas latar hitam (tuts keyboard, layar), bukan di foil.</td></tr>
+  <tr><td><b>kontras</b></td><td>tidak <i>terang</i> (dY &ge; 15 dan Y &ge; 1.14 Yf dan S kecil) dan tidak <i>berwarna</i> (dK &ge; 10 &hellip;)</td><td>Tidak menonjol dari kantongnya: kantong kosong, plastik bening, foil datar.</td></tr>
+  <tr><td><b>latar</b></td><td>kroma mirip latar (&lt; 6) dan tidak lebih terang</td><td>Kantong kosong/sobek yang memperlihatkan meja.</td></tr>
+  <tr><td><b>serpihan</b></td><td>lolos, tetapi berasal dari pembelahan tingkat ke-3</td><td>Potongan terlalu kecil untuk dipercaya; hanya boleh menjadi belahan kapsul.</td></tr>
+  <tr><td colspan="3" style="background:#e8eef7"><b>Ditolak setelah langkah 13 (sesudah semua region dinilai)</b></td></tr>
+  <tr><td><b>kecil</b> / <b>besar</b></td><td>&lt; 0.4&times; atau &gt; 2.2&times; luas acuan</td><td>Ukurannya tidak cocok dengan obat lain di blister yang sama.</td></tr>
+  <tr><td><b>di benda berlubang</b></td><td>luas benda berlubang &gt; luas semua obat</td><td>Foto ini sebenarnya stopkontak/terminal/dadu &rarr; semua kandidat dibatalkan.</td></tr>
+  <tr><td><b>tanpa foil</b></td><td>area foil (langkah 7) &lt; 10% potongan</td><td>Tidak ada foil bertekstur &rarr; bukan blister &rarr; semua kandidat dibatalkan.</td></tr>
+</table>
+<p>Selain itu, di <b>tahap A</b> (langkah 3) program bisa langsung berhenti dengan alasan &ldquo;<b>tidak ada blister</b>&rdquo; bila tidak ada
+area tak berwarna yang cukup besar (&ge; 3% foto).</p>
+
+<h2 id="b8-2">8.2 Kenapa aturannya banyak? Contoh berpikir</h2>
+<p>Setiap aturan lahir dari <b>satu jenis kesalahan</b> yang ditemukan saat menguji foto. Contoh:</p>
+<ul>
+  <li>Pantulan foil sangat terang &rarr; sempat dihitung sebagai obat &rarr; ditambah syarat <b>halus</b> (langkah 7&ndash;10).</li>
+  <li>Kantong sobek memperlihatkan meja gelap; benda putih kecil di sebelahnya tampak &ldquo;lebih terang dari sekitarnya&rdquo;
+    &rarr; piksel cincin berwarna latar <b>tidak dipakai</b> sebagai pembanding, dan aturan <b>di latar</b>.</li>
+  <li>Foto stopkontak dan domino asli sempat dihitung 4 dan 2 obat &rarr; ditambah aturan <b>berlubang</b> dan <b>cek foil</b>.</li>
+  <li>Kapsul dihitung dua &rarr; langkah 12 (closing kapsul).</li>
+</ul>
+<div class="kotak awas"><span class="kepala">Bukan machine learning</span>
+Angka-angka batas (15, 1.14, 0.82, 10%, &hellip;) dipilih <b>manusia</b> dari pengamatan, ditulis tetap di bagian atas
+<code>deteksi.py</code>, dan dijelaskan alasannya di komentar. Program tidak pernah mengubah angka itu sendiri. Bila ingin
+mencoba angka lain, ubah di satu tempat itu lalu jalankan <code>uji.py</code> untuk melihat dampaknya pada semua foto.</div>
+
+<h2 id="b8-3">8.3 Studi kasus pada foto nyata</h2>
+[[gambar:B7_kasus.jpg|Enam kasus (elips hijau = obat, lingkaran merah = ditolak beserta alasannya). Penjelasan setiap kasus ada di bawah.]]
+<table class="lebar kecil">
+  <tr><th style="width:21%">Foto</th><th style="width:9%">Hasil</th><th>Apa yang terjadi dan langkah yang menentukan</th></tr>
+  <tr><td>Blister obat putih (foto contoh)</td><td><b>10</b></td><td>Kasus normal. Langkah 8 (top-hat) menemukan 10 obat putih, semua lolos aturan langkah 11, ukurannya seragam (langkah 13), bentuk bulat (langkah 14).</td></tr>
+  <tr><td>Kapsul merah-putih</td><td><b>[[n:kapsul_jumlah]]</b></td><td>Belahan merah dari langkah 9 (jarak kroma), belahan putih dari langkah 8. Langkah 12 menyatukan pasangan belahan dengan closing, sehingga setiap kapsul dihitung satu.</td></tr>
+  <tr><td>Stopkontak asli (<i>Gagal1.jpg</i>)</td><td><b>0</b></td><td>Lubang dan sekrup sempat terdeteksi sebagai kandidat. Langkah 7 mengukur area foil hanya [[n:F_stop]]% (plastik licin) &rarr; langkah 13: &ldquo;[[n:kasus_Gagal1.jpg]]&rdquo;.</td></tr>
+  <tr><td>Domino (<i>DataSalah.jpg</i>)</td><td><b>0</b></td><td>Bulatan merah domino mirip obat berwarna. Tetapi domino berwarna kuning/putih licin, area foil [[n:F_domino]]% &rarr; &ldquo;[[n:kasus_DataSalah.jpg]]&rdquo;.</td></tr>
+  <tr><td>Koin berserakan (sintetis)</td><td><b>0</b></td><td>Berhenti di <b>tahap A</b>: tidak ada satu area besar tak berwarna &rarr; &ldquo;[[n:kasus_neg05_koin.jpg]]&rdquo;.</td></tr>
+  <tr><td>Stopkontak (sintetis)</td><td><b>0</b></td><td>&ldquo;[[n:kasus_neg14_stopkontak_lampu_kuning.jpg]]&rdquo;.</td></tr>
+</table>
+
+<h2 id="b8-4">8.4 Cara membaca hasil di GUI</h2>
+<ol>
+  <li>Jalankan <code>python main.py</code>, pilih gambar, tekan <b>Deteksi</b>. Halaman <b>HASIL AKHIR</b> menampilkan &ldquo;SISA OBAT: &hellip;&rdquo;.</li>
+  <li>Centang <b>Tampilkan region yang ditolak (lingkaran merah)</b> untuk melihat region yang ditolak dan alasannya.</li>
+  <li>Pilih langkah di panel <b>LANGKAH PENGOLAHAN</b> (atau tombol panah &larr; / &rarr;). Setiap langkah menampilkan gambar, nama teknik,
+    materi kuliah, status DIPAKAI/DILEWATI, <b>penjelasan sederhana</b>, rumus dengan angka asli foto itu, dan <b>detail teknis</b>.</li>
+  <li>Hasil bisa disimpan ke folder <code>hasil/</code> (gambar hasil + teks penjelasan semua langkah).</li>
+  <li>Bila hasil salah, cari langkah pertama yang gambarnya &ldquo;aneh&rdquo;: apakah blister tidak ditemukan (langkah 3)? Obat tidak
+    masuk kandidat (langkah 10)? Atau masuk kandidat tetapi ditolak (langkah 11, lihat alasannya)?</li>
+</ol>

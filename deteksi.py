@@ -1,9 +1,11 @@
 # =============================================================================
 # deteksi.py  -  MENGHITUNG SISA OBAT DI DALAM BLISTER DARI SEBUAH FOTO
 #
-# PROGRAM UTAMA PENGOLAHAN CITRA. File ini dan folder dip/ TIDAK meng-import
-# library apa pun (tidak ada numpy, opencv, math, dll). Yang di-import hanya
-# modul buatan sendiri di folder dip/ (satu file per materi kuliah).
+# PROGRAM UTAMA PENGOLAHAN CITRA. File ini hanya meng-import modul buatan
+# sendiri di folder dip/ (satu file per materi kuliah). Library pengolahan
+# citra / array (numpy, opencv, scipy, dll.) TIDAK dipakai. Satu-satunya
+# library standar yang dipakai adalah `math` (di dip/dasar.py, hanya untuk
+# sqrt, atan2, acos, cos, pi) - diizinkan oleh aturan proyek.
 # Tidak ada Machine Learning: semua keputusan memakai rumus dan aturan yang
 # bisa dijelaskan (threshold, morfologi, deskriptor region).
 #
@@ -23,18 +25,19 @@
 #     8 top-hat (lebih terang dari foil)  9 beda warna dari foil
 #     10 kandidat obat  11 labeling + penilaian + region splitting
 #     12 gabung belahan kapsul  13 konsistensi ukuran + cek benda berlubang
+#        + cek area foil (bukan blister bila foil bertekstur < 10%)
 #     14 chain code & deskripsi bentuk  15 hasil akhir
 # =============================================================================
 from dip.dasar import sampling, sampling_kotak, faktor_sampling, akar, nilai_tengah, ke_int
 from dip.m02_enhancement import histogram, rata_dan_std, skala_8bit
-from dip.m03_spasial import std_lokal, konvolusi3, median3, LOWPASS_32
+from dip.m03_spasial import std_lokal, rata_dan_std_lokal, konvolusi3, median3, LOWPASS_32
 from dip.m05_warna import ke_abu, rgb_ke_hsi, median_warna, jarak_warna
 from dip.m06_restorasi import cek_salt_pepper, estimasi_noise
 from dip.m08_segmentasi import otsu, label_region, mask_dari_region
 from dip.m09_representasi import (opening, closing, dilasi, erosi, isi_lubang, momen, top_hat,
                                   chain_code, keliling, selubung_cembung, luas_poligon,
                                   cekungan_terdalam, signature, hitung_puncak, lengkung_sisi)
-from dip.dasar import PI, arctan2
+from dip.dasar import PI, arctan2, kosinus
 
 
 # ============================== NAMA LANGKAH =================================
@@ -91,7 +94,9 @@ PENJELASAN_AWAM = [
     # 7
     "Di setiap titik dihitung seberapa 'kasar' daerah sekitarnya. Foil aluminium kasar (berpola "
     "titik dan kerutan), sedangkan permukaan obat halus. Bagian yang kasar dipakai sebagai CONTOH "
-    "FOIL: dari situ program tahu seberapa terang dan apa warna foil di foto ini.",
+    "FOIL: dari situ program tahu seberapa terang dan apa warna foil di foto ini. Program juga "
+    "mengukur LUAS area foil. Plastik stopkontak, saklar, atau domino permukaannya halus, jadi area "
+    "foilnya hampir tidak ada; ini dipakai di langkah 13 untuk menolak foto yang bukan blister.",
     # 8
     "Mencari bagian yang LEBIH TERANG dari foil di sekitarnya, cocok untuk obat putih. Caranya: "
     "dibuat perkiraan 'foto tanpa obat' (benda kecil yang terang dihapus), lalu foto asli dikurangi "
@@ -107,7 +112,9 @@ PENJELASAN_AWAM = [
     "Setiap gumpalan calon obat diberi NOMOR, lalu DINILAI satu per satu: bentuknya rapi? ukurannya "
     "wajar? lebih terang atau berwarna dibanding dinding kantong di sekelilingnya? Yang bukan obat "
     "ditolak, misalnya kantong kosong, pantulan, benda di meja, atau benda BERLUBANG seperti "
-    "stopkontak dan kancing. Gumpalan yang ternyata gabungan obat dan foil dicoba DIBELAH lalu dinilai lagi.",
+    "stopkontak dan kancing. Gumpalan yang ternyata gabungan obat dan foil dicoba DIBELAH lalu dinilai "
+    "lagi (paling banyak 3 kali). Potongan dari belahan ketiga sudah sangat kecil, jadi hanya dipakai "
+    "kalau ternyata belahan kapsul.",
     # 12
     "Kapsul dua warna (misalnya merah dan putih) sering terbaca sebagai DUA benda terpisah. Dua "
     "potongan yang berdekatan disatukan; kalau hasilnya berbentuk kapsul (lonjong dan rapi), "
@@ -117,7 +124,9 @@ PENJELASAN_AWAM = [
     "patokan. Potongan yang terlalu kecil dicoba digabung dengan potongan di sebelahnya (misalnya "
     "tablet yang terbelah oleh tulisan); kalau tetap terlalu kecil atau terlalu besar, ditolak. Selain "
     "itu, obat itu PADAT (tidak berlubang). Kalau yang dominan di foto adalah benda berlubang "
-    "(stopkontak, kancing, dadu), foto dianggap bukan blister obat dan hasilnya 0.",
+    "(stopkontak, kancing, dadu), foto dianggap bukan blister obat dan hasilnya 0. Terakhir, blister "
+    "SELALU punya foil yang kasar. Kalau area foil (langkah 7) kurang dari 10% potongan, misalnya "
+    "foto stopkontak atau domino, foto juga dianggap bukan blister dan hasilnya 0.",
     # 14
     "Pinggiran setiap obat ditelusuri titik demi titik (seperti menjiplak dengan pensil) untuk "
     "mengenali BENTUKNYA: dihitung jumlah sudut, lurus/lengkungnya sisi, dan seberapa lonjong. "
@@ -141,6 +150,13 @@ JENDELA_STD = 5         # jendela simpangan baku lokal 5 x 5
 # keberadaan blister (tahap A)
 MAKS_S_BLISTER = 0.3    # foil / plastik blister tidak berwarna: median S region <= 0.3
 MIN_LUAS_BLISTER = 0.03 # region blister terbesar >= 3% foto (bukan benda kecil berserakan)
+
+# keberadaan FOIL (tahap B, langkah 7 & 13): blister selalu punya foil
+# aluminium yang bertekstur (pola timbul / kerutan / tepi kantong). Benda
+# plastik halus (stopkontak, saklar) dan benda berwarna (domino) tidak.
+TEKSTUR_RELATIF = 0.03  # piksel bertekstur: std lokal / (rata lokal + 10) > 0.03
+SE_FOIL = 9             # opening 9x9: garis tepi tipis dibuang, area foil lebar tersisa
+MIN_FOIL = 0.10         # area foil bertekstur >= 10% potongan; kalau tidak -> bukan blister
 
 # restorasi (materi 06)
 BATAS_SALT = 0.01       # > 1% piksel impulse -> median filter
@@ -170,7 +186,9 @@ BEDA_KROMA = 10         # obat berwarna: beda kroma >= 10 dari cincinnya ...
 JENUH = 0.25            # ... boleh lebih gelap bila jenuh (S >= 0.25)
 KROMA_KUAT = 25         # ... atau warnanya sangat beda (>= 25)
 MIRIP_LATAR = 6.0       # kroma mirip latar (< 6) & tidak terang -> kantong kosong
-MAKS_TINGKAT = 3        # region splitting paling dalam 3 tingkat
+MAKS_TINGKAT = 3        # region splitting paling dalam 3 tingkat. Potongan dari tingkat
+                        # TERDALAM hanya dipakai sebagai belahan kapsul (harus punya pasangan
+                        # berwarna, langkah 12); sendirian = serpihan foil / pantulan
 
 # keabsahan obat: menolak benda BUKAN obat (stopkontak, dadu, kancing, koin,
 # tuts keyboard, permen, pantulan layar HP, ...)
@@ -561,7 +579,7 @@ def tahap_b_peta(c, langkah):
     w, h, n = c.w, c.h, c.w * c.h
     roi = c.roi
     # ===== LANGKAH 7 : Simpangan Baku Lokal (Analisis Tekstur)
-    sd = std_lokal(c.Y, w, h, JENDELA_STD)
+    mu, sd = rata_dan_std_lokal(c.Y, w, h, JENDELA_STD)
     sd8 = skala_8bit(sd, 0, SKALA_STD)
     t_sd = otsu(histogram(sd8, roi))
     c.sd = sd
@@ -570,15 +588,32 @@ def tahap_b_peta(c, langkah):
     c1f = nilai_tengah([c.c1[i] for i in kasar]) if kasar else 0.0
     c2f = nilai_tengah([c.c2[i] for i in kasar]) if kasar else 0.0
     c.Yf, c.c1f, c.c2f = Yf, c1f, c2f
+    # AREA FOIL: tekstur RELATIF = std / (rata + 10) (koefisien variasi lokal).
+    # Dibagi kecerahan supaya foil di foto GELAP (std kecil karena cahaya
+    # sedikit) tetap terukur bertekstur. Tepi benda halus juga ber-std tinggi,
+    # tetapi hanya berupa GARIS tipis -> dibuang dengan opening 9x9 (slide 09:
+    # opening memisahkan / membuang bagian sempit). Yang tersisa = area foil
+    # yang LEBAR. Dipakai di langkah 13 untuk memastikan ini memang blister.
+    foil = [1 if (s / (m + 10.0) > TEKSTUR_RELATIF and sat <= MAKS_S_BLISTER) else 0
+            for s, m, sat in zip(sd, mu, c.S)]
+    foil = opening(foil, w, h, SE_FOIL)
+    c.foil = sum(foil) / float(n)
     langkah.append(langkah_baru(
-        NAMA_LANGKAH[6], "03 Spatial Filtering + 08 Image Segmentation",
-        "Dua lowpass rata-rata 5x5 -> std lokal, threshold Otsu",
-        "std = sqrt( mean5x5(f^2) - mean5x5(f)^2 );  halus bila std <= T = " + bulat(t_sd * SKALA_STD / 255.0),
+        NAMA_LANGKAH[6], "03 Spatial Filtering + 08 Image Segmentation + 09 Morfologi",
+        "Dua lowpass rata-rata 5x5 -> std lokal, threshold Otsu; area foil = tekstur relatif + opening",
+        "std = sqrt( mean5x5(f^2) - mean5x5(f)^2 );  halus bila std <= T = " + bulat(t_sd * SKALA_STD / 255.0) +
+        ";  foil = opening" + str(SE_FOIL) + "x" + str(SE_FOIL) + "[ std / (mean + 10) > " +
+        bulat(TEKSTUR_RELATIF, 2) + " AND S <= " + bulat(MAKS_S_BLISTER, 1) + " ]",
         "Foil aluminium bertekstur (pola belah ketupat, tepi kantong), permukaan obat HALUS. Simpangan "
         "baku di jendela 5x5 dihitung dari dua filter rata-rata (lowpass 1/25, slide 03). Threshold Otsu "
         "membagi piksel blister menjadi halus dan kasar (T = " + bulat(t_sd * SKALA_STD / 255.0) + "). "
         "Piksel kasar dipakai sebagai CONTOH FOIL: kecerahan foil (median) Yf = " + bulat(Yf, 0) +
-        ", kroma foil (" + bulat(c1f) + ", " + bulat(c2f) + "). Obat nanti dibandingkan dengan foil ini.",
+        ", kroma foil (" + bulat(c1f) + ", " + bulat(c2f) + "). Obat nanti dibandingkan dengan foil ini. "
+        "Selain itu dihitung AREA FOIL: piksel yang tekstur relatifnya (std dibagi kecerahan rata-rata, "
+        "supaya foto gelap tetap adil) > " + bulat(TEKSTUR_RELATIF, 2) + " dan tidak berwarna, lalu "
+        "opening " + str(SE_FOIL) + "x" + str(SE_FOIL) + " membuang garis tepi benda yang tipis. Area foil = " +
+        bulat(100.0 * c.foil, 1) + "% potongan (blister asli >= " + bulat(100 * MIN_FOIL, 0) +
+        "%, dipakai di langkah 13).",
         g_panas(w, h, sd8, "std lokal (0..40)")))
 
     # ===== LANGKAH 8 : Top-Hat Transform (Morfologi Graylevel)
@@ -657,7 +692,22 @@ def fitur(c, piksel):
     cincin = ke_global([q for q in range(bw * bh) if besar[q] and not kecil[q]], x0, y0, bw, w)
     cin_roi = [i for i in cincin if c.roi[i]]
     d["di_roi"] = len(cin_roi) / float(len(cincin) + 1)
-    acuan = cin_roi if len(cin_roi) > 10 else cincin
+    # piksel cincin yang warnanya = warna LATAR (meja / dinding di tepi foto),
+    # mis. meja yang terlihat lewat kantong sobek: jarak kroma <= Tk DAN jarak
+    # RGB <= Tr (threshold Otsu langkah 2)
+    b1, b2, latar_rgb, tk, tr = c.acuan
+    latar = set()
+    for i in cincin:
+        dk = akar((c.c1[i] - b1) ** 2 + (c.c2[i] - b2) ** 2)
+        dr = akar((c.R[i] - latar_rgb[0]) ** 2 + (c.G[i] - latar_rgb[1]) ** 2 + (c.B[i] - latar_rgb[2]) ** 2)
+        if dk <= tk and dr <= tr:
+            latar.add(i)
+    d["cin_latar"] = len(latar) / float(len(cincin) + 1)
+    # PEMBANDING = cincin di dalam blister yang BUKAN latar (dinding kantong /
+    # foil). Latar yang gelap tidak boleh membuat benda tampak "lebih terang".
+    acuan = [i for i in cin_roi if i not in latar]
+    if len(acuan) <= 10:
+        acuan = cin_roi if len(cin_roi) > 10 else cincin
     d["Yin"] = nilai_tengah([c.Y[i] for i in piksel])
     a1 = nilai_tengah([c.c1[i] for i in piksel])
     a2 = nilai_tengah([c.c2[i] for i in piksel])
@@ -669,15 +719,6 @@ def fitur(c, piksel):
     d["cinfoil"] = akar((k1 - c.c1f) ** 2 + (k2 - c.c2f) ** 2)       # cincin mirip foil?
     d["S"] = nilai_tengah([c.S[i] for i in piksel])
     d["Ycin"] = nilai_tengah([c.Y[i] for i in acuan])
-    # cincin yang warnanya = warna LATAR (meja / dinding di tepi foto)
-    b1, b2, latar_rgb, tk, tr = c.acuan
-    n_latar = 0
-    for i in cincin:
-        dk = akar((c.c1[i] - b1) ** 2 + (c.c2[i] - b2) ** 2)
-        dr = akar((c.R[i] - latar_rgb[0]) ** 2 + (c.G[i] - latar_rgb[1]) ** 2 + (c.B[i] - latar_rgb[2]) ** 2)
-        if dk <= tk and dr <= tr:
-            n_latar += 1
-    d["cin_latar"] = n_latar / float(len(cincin) + 1)
     # lubang gelap di dalam region (mis. lubang stopkontak, titik dadu)
     n_gelap = 0
     for i in piksel:
@@ -789,6 +830,8 @@ def evaluasi(c, piksel, tingkat, terima, tolak, catatan):
     d = fitur(c, piksel)
     d["alasan"] = nilai(c, d)
     d["tingkat"] = tingkat
+    if d["alasan"] == "ok" and tingkat >= MAKS_TINGKAT:
+        d["alasan"] = "serpihan"          # hanya boleh menjadi belahan kapsul (langkah 12)
     if d["alasan"] == "ok":
         terima.append(d)
         return
@@ -868,7 +911,7 @@ def gabung_kapsul(c, terima, tolak):
             continue
         for j in range(len(tolak)):
             b = tolak[j]
-            if b["alasan"] not in ("kontras", "latar", "kecil") or berwarna(b) or b["dY"] < 0:
+            if b["alasan"] not in ("kontras", "latar", "kecil", "serpihan") or berwarna(b) or b["dY"] < 0:
                 continue
             g = coba_gabung(c, a, b)
             if g is not None:
@@ -994,8 +1037,8 @@ def kotak_sumbu(c, d):
 
 
 def cos_pi(n):
-    # cos(pi / n) untuk n = 2..8 (tabel, supaya tanpa library math)
-    return {2: 0.0, 3: 0.5, 4: 0.70711, 5: 0.80902, 6: 0.86603, 7: 0.90097, 8: 0.92388}.get(n, 1.0)
+    # cos(pi / n) untuk segi-n beraturan (n >= 2)
+    return kosinus(PI / n) if n >= 2 else 1.0
 
 
 def sin_pi(n):
@@ -1193,7 +1236,9 @@ def analisis_data(lebar0, tinggi0, data):
         str(BEDA_KROMA),
         "Kandidat dilabeli dengan konektivitas N8: " + str(n_awal) + " region. Setiap region diberi "
         "deskriptor: luas A, keterisian A / luas elips setara dan kelonjongan (momen orde 2, Gonzalez), "
-        "lalu dibandingkan dengan CINCIN di sekelilingnya (dinding kantong / foil). Aturan: luas wajar "
+        "lalu dibandingkan dengan CINCIN di sekelilingnya (dinding kantong / foil). Piksel cincin yang "
+        "warnanya = warna LATAR (meja yang terlihat lewat kantong sobek / pinggir blister) tidak dipakai "
+        "sebagai pembanding, supaya meja gelap tidak membuat benda tampak 'lebih terang'. Aturan: luas wajar "
         "(<= " + bulat(MAKS_LUAS_ROI * 100, 0) + "% blister), bentuk rapi (keterisian >= " +
         bulat(MIN_ISI, 2) + ", atau untuk obat bersudut keterisian >= " + bulat(MIN_ISI_POLIGON, 2) +
         " dengan soliditas A / A_convex_hull >= " + bulat(MIN_SOLID, 2) + "; kelonjongan <= " +
@@ -1201,8 +1246,10 @@ def analisis_data(lebar0, tinggi0, data):
         "berwarna foil, obat putih lebih terang >= " + str(BEDA_TERANG) + " dari cincin DAN >= " +
         bulat(TERANG_FOIL, 2) + " x kecerahan foil, obat berwarna beda kroma >= " + str(BEDA_KROMA) +
         ", dan tidak berwarna latar (kantong kosong yang menampakkan meja). Region yang gagal dibelah "
-        "dua dengan Otsu di dalam region pada fitur yang paling memisahkan (region splitting, slide 08): " +
-        teks_belah + ". Diterima " + str(len(terima)) + " region (hijau), ditolak: " + teks_tolak + " (merah).",
+        "dua dengan Otsu di dalam region pada fitur yang paling memisahkan (region splitting, slide 08), "
+        "paling dalam " + str(MAKS_TINGKAT) + " tingkat: " + teks_belah + ". Potongan dari tingkat ke-" +
+        str(MAKS_TINGKAT) + " sudah sangat kecil dan sering hanya pantulan foil, jadi hanya boleh dipakai "
+        "sebagai belahan kapsul di langkah 12 (alasan 'serpihan'). Diterima " + str(len(terima)) + " region (hijau), ditolak: " + teks_tolak + " (merah).",
         g_overlay(c, [(tolak, (255, 70, 70), False), (terima, (60, 255, 100), True)])))
 
     # ===== LANGKAH 12 : Closing Morfologi (Penggabungan Belahan Kapsul)
@@ -1258,13 +1305,25 @@ def analisis_data(lebar0, tinggi0, data):
             d["alasan"] = "di benda berlubang"
             tolak.append(d)
         obat = []
+    # ===== LANGKAH 13 (bagian 3: foil). Blister SELALU punya foil aluminium
+    # bertekstur (dihitung di langkah 7). Bila area foil < MIN_FOIL, benda di
+    # foto berpermukaan halus (plastik stopkontak, saklar) atau berwarna
+    # (domino, kemasan cetak) -> bukan blister -> sisa obat = 0.
+    if not alasan_kosong and c.foil < MIN_FOIL:
+        alasan_kosong = ("bukan blister: area foil bertekstur hanya " + bulat(100.0 * c.foil, 1) +
+                         "% potongan (< " + bulat(100 * MIN_FOIL, 0) + "%), permukaannya halus / berwarna")
+        for d in obat:
+            d["alasan"] = "tanpa foil"
+            tolak.append(d)
+        obat = []
     langkah.append(langkah_baru(
-        NAMA_LANGKAH[12], "09 Representation & Description",
-        "Luas acuan = median kelompok luas dominan; obat itu PADAT (bilangan Euler 1, tanpa lubang gelap)",
+        NAMA_LANGKAH[12], "09 Representation & Description + 03 Spatial Filtering",
+        "Luas acuan = median kelompok luas dominan; obat itu PADAT (bilangan Euler 1, tanpa lubang gelap); "
+        "blister punya foil bertekstur",
         "acuan = " + str(acuan_luas) + " px;  ditolak bila A < " + bulat(KECIL_ACUAN, 1) + " x acuan atau A > " +
         bulat(BESAR_ACUAN, 1) + " x acuan;  lubang = piksel Y < " + bulat(GELAP_LUBANG, 1) + " x Y region dan S < " + bulat(JENUH, 2) +
         ";  berlubang bila > " + bulat(MAKS_LUBANG * 100, 0) + "% luas;  foto bukan blister bila "
-        "luas berlubang > luas obat",
+        "luas berlubang > luas obat  ATAU  area foil < " + bulat(100 * MIN_FOIL, 0) + "%",
         "(1) UKURAN: obat dalam satu foto biasanya sejenis sehingga luasnya mirip. Untuk setiap region "
         "dicari region lain yang luasnya 0.6..1.67 kali; kelompok dengan total luas terbesar dipakai sebagai "
         "acuan (median = " + str(acuan_luas) + " piksel). Serpihan (< " + bulat(KECIL_ACUAN, 1) + "x) lebih dulu "
@@ -1274,9 +1333,10 @@ def analisis_data(lebar0, tinggi0, data):
         "lubang kancing, dan titik dadu adalah bagian GELAP dan TIDAK BERWARNA di dalam region terang. Region "
         "yang lebih dari " + bulat(MAKS_LUBANG * 100, 0) + "% pikselnya berupa lubang seperti itu ditolak "
         "('berlubang') dan tidak dibelah. Region berlubang: " + str(len(berlubang)) + " (luas " +
-        str(luas_lubang) + " px), luas obat diterima " + str(luas_obat) + " px. " +
-        ("Benda berlubang lebih dominan -> foto ini " + alasan_kosong + ", sisa obat = 0." if alasan_kosong
-         else "Tidak mengubah hasil."),
+        str(luas_lubang) + " px), luas obat diterima " + str(luas_obat) + " px. (3) FOIL: blister selalu "
+        "punya foil aluminium bertekstur; area foil dari langkah 7 = " + bulat(100.0 * c.foil, 1) +
+        "% potongan (minimal " + bulat(100 * MIN_FOIL, 0) + "%). " +
+        ("Foto ini " + alasan_kosong + ", sisa obat = 0." if alasan_kosong else "Tidak mengubah hasil."),
         g_overlay(c, [(obat, (60, 255, 100), True),
                       ([d for d in terima if id(d) not in id_obat] + berlubang, (255, 70, 70), False)])))
 
@@ -1347,4 +1407,4 @@ def analisis_data(lebar0, tinggi0, data):
     return {"jumlah": len(obat), "obat": hasil_obat, "ditolak": hasil_tolak, "langkah": langkah,
             "foto": g_rgb(c.w, c.h, c.R, c.G, c.B), "kotak": c.kotak, "faktor": c.f,
             "acuan_luas": acuan_luas, "Yf": c.Yf, "alasan_kosong": alasan_kosong,
-            "_obat_lengkap": obat, "_tolak_lengkap": tolak}
+            "foil": c.foil, "_obat_lengkap": obat, "_tolak_lengkap": tolak}

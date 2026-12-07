@@ -2,5 +2,6 @@ __pycache__/
 *.pyc
 hasil/
 hasil_uji/
-dip/
+uji_bentuk/hasil/
+uji_negatif/hasil/
 MATERI DIP/

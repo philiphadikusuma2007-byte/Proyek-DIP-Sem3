@@ -1,0 +1,252 @@
+<h1 class="bab" id="bab4"><span class="nomor">BAB 4</span>Tahap A: Mencari Letak Blister (Langkah 1&ndash;4)</h1>
+
+<p class="lead">Tahap A menjawab satu pertanyaan: <b>&ldquo;Di bagian mana foto ini blisternya berada?&rdquo;</b>
+Hasil akhirnya hanya sebuah <b>kotak</b>. Kalau blister tidak ditemukan, program berhenti di sini dengan
+jawaban 0.</p>
+
+<p>Setiap langkah di Bab 4&ndash;6 dijelaskan dengan urutan yang sama: <b>ringkasan</b> &rarr; <b>kenapa perlu</b> &rarr;
+<b>cara kerja + rumus</b> &rarr; <b>contoh angka</b> &rarr; <b>gambar sebelum/sesudah</b> &rarr; <b>kode</b> &rarr;
+<b>kapan dipakai</b>.</p>
+
+<!-- ======================= LANGKAH 1 ======================= -->
+<h2 class="langkah lanjut" id="l1">Langkah 1 &middot; Sampling (Downsampling Rata-rata) <span class="materi">Materi 01</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Foto diperkecil: setiap blok f&times;f piksel diganti <b>satu</b> piksel bernilai rata-rata 4 titik di dalam blok itu.</div>
+  <div>Masukan</div><div>Foto asli [[n:L1_w0]] &times; [[n:L1_h0]] = [[n:L1_npiksel0]] piksel</div>
+  <div>Keluaran</div><div>Foto kecil [[n:L1_wa]] &times; [[n:L1_ha]] = [[n:L1_npiksela]] piksel ([[n:L1_kali]]&times; lebih sedikit), faktor f = [[n:L1_fa]]</div>
+  <div>Fungsi</div><div><code>dip.dasar.sampling()</code> &rarr; <code>sampling_kotak()</code>, dipanggil di <code>deteksi.tahap_a()</code></div>
+</div>
+
+<h3>Kenapa perlu?</h3>
+<p>Untuk <b>mencari</b> blister tidak butuh detail. Bayangkan mencari mobil di tempat parkir dari atap gedung:
+cukup melihat sekilas, tidak perlu membaca plat nomornya. Dengan [[n:L1_kali]]&times; lebih sedikit piksel, setiap
+rumus di langkah 2&ndash;3 juga berjalan [[n:L1_kali]]&times; lebih cepat.</p>
+
+<h3>Cara kerja</h3>
+<ol>
+  <li>Hitung faktor <b>f</b> = berapa piksel asli digabung menjadi 1, supaya sisi terpanjang &le; 400:
+    <code>f = ceil(1600 / 400) = [[n:L1_fa]]</code>.</li>
+  <li>Foto dibagi menjadi blok [[n:L1_fa]]&times;[[n:L1_fa]]. Dari setiap blok diambil <b>4 titik sampel</b> di posisi
+    &frac14; dan &frac34; blok: <code>a = f//4 = [[n:L1_a]]</code>, <code>b = 3f//4 = [[n:L1_b]]</code>.</li>
+  <li>Nilai piksel baru = <b>rata-rata</b> 4 titik itu (dihitung terpisah untuk R, G, dan B).</li>
+</ol>
+<div class="kotak rumus"><span class="kepala">Rumus</span>
+<span class="r">g(m, n) = [ f(a,a) + f(b,a) + f(a,b) + f(b,b) ] / 4</span>
+<span class="r">dibulatkan:  (jumlah + 2) // 4</span></div>
+[[gambar:L01_blok.jpg|Kiri: potongan 12&times;12 piksel foto asli dibagi blok [[n:L1_fa]]&times;[[n:L1_fa]] (garis kuning).
+Bulatan merah = 4 titik sampel per blok. Kanan: hasilnya hanya 3&times;3 piksel; angka di setiap kotak = nilai R, G, B
+hasil rata-rata.|92]]
+<div class="kotak contoh"><span class="kepala">Contoh angka (blok kiri-bawah pada gambar di atas)</span>
+[[h:tabel_sampling]]
+Rata-rata R = (129 + 141 + 126 + 139 + 2) // 4 = 537 // 4 = <b>134</b>. Begitu juga G dan B.</div>
+
+<h3>Kenapa rata-rata 4 titik, bukan ambil 1 titik saja?</h3>
+<p>Kalau hanya diambil 1 titik per blok, foto kecil bisa &ldquo;bergerigi&rdquo; dan pola titik-titik foil bisa
+berubah menjadi pola palsu (disebut <b>aliasing</b>, seperti garis aneh saat memotret layar TV). Rata-rata 4 titik
+bekerja seperti <b>filter penghalus kecil</b> sebelum sampling, sehingga hasilnya lebih halus dan noise berkurang.</p>
+[[gambar:L01_zoom.jpg|Daerah yang sama sebelum (kiri, foto asli) dan sesudah sampling (kanan). Pola belah ketupat foil
+hilang menjadi abu-abu halus, tetapi <b>bentuk obat bulat masih jelas</b>. Itu sudah cukup untuk mencari blister.]]
+[[gambar:L01_hasil.jpg|Foto utuh sebelum dan sesudah sampling. Bagi mata kita hampir sama, tetapi jumlah pikselnya
+turun dari [[n:L1_npiksel0]] menjadi [[n:L1_npiksela]].]]
+
+<h3>Kode program</h3>
+[[fungsi:dip.dasar.faktor_sampling]]
+[[fungsi:dip.dasar.sampling_kotak]]
+<ul class="penjelas-kode">
+  <li><b><code>(sisi + maks_sisi - 1) // maks_sisi</code></b> adalah cara membagi lalu <b>membulatkan ke atas</b> dengan bilangan bulat.</li>
+  <li><b><code>data[awal : akhir : langkah]</code></b> adalah slicing Python: mengambil setiap byte ke-<code>3f</code>, yaitu
+    kanal yang sama dari setiap blok dalam satu baris. Ini cara cepat tanpa numpy.</li>
+  <li>Empat potongan <code>s1..s4</code> = keempat titik sampel untuk seluruh baris sekaligus. Lalu <code>(p+q+r+s+2) &gt;&gt; 2</code>
+    = rata-rata dibulatkan (<code>&gt;&gt; 2</code> sama dengan <code>// 4</code>).</li>
+  <li>Fungsi yang sama dipakai lagi di langkah 4, tetapi hanya untuk kotak blister (parameter <code>kx0..ky1</code>).</li>
+</ul>
+<div class="kotak kapan"><span class="kepala">Kapan sampling dipakai?</span>
+<ul>
+  <li>Saat <b>kecepatan</b> lebih penting daripada detail: mencari objek, membuat thumbnail, analisis awal.</li>
+  <li>Saat foto dari kamera berbeda-beda ukurannya dan ingin dibawa ke <b>skala yang sama</b>.</li>
+  <li><b>Jangan</b> dipakai untuk mengukur detail kecil (misalnya tulisan di obat). Detail yang lebih kecil dari blok akan hilang.</li>
+</ul></div>
+
+<!-- ======================= LANGKAH 2 ======================= -->
+<h2 class="langkah" id="l2">Langkah 2 &middot; Ruang Warna YIQ &amp; Thresholding Otsu <span class="materi">Materi 05 + 02 + 08</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Warna setiap piksel dipisah menjadi <b>terang-gelap</b> (Y) dan <b>warna murni</b> (c1, c2). Warna latar diambil dari
+    pinggir foto, lalu dihitung seberapa jauh setiap piksel dari warna latar. Batas &ldquo;jauh&rdquo; dipilih otomatis dengan <b>Otsu</b>.</div>
+  <div>Masukan</div><div>Foto kecil R, G, B dari langkah 1</div>
+  <div>Keluaran</div><div><code>acuan</code> = (kroma latar b1, b2; RGB latar; T kroma = [[n:L2_tk]]; T RGB = [[n:L2_tr]])</div>
+  <div>Fungsi</div><div><code>deteksi.kroma_yiq()</code>, <code>dip.m05_warna.jarak_warna()</code>, <code>dip.m08_segmentasi.otsu()</code></div>
+</div>
+
+<h3>Kenapa perlu?</h3>
+<p>Blister diletakkan di atas sesuatu (meja, kain, kertas). Cara paling sederhana menemukan blister: <b>cari
+semua yang warnanya beda dari latar</b>. Masalahnya, warna latar tidak seragam: ada bagian yang terkena
+<b>bayangan</b> dan ada yang terkena <b>lampu</b>. Meja kayu di bayangan (75, 50, 30) dan di bawah lampu
+(150, 100, 60) angkanya sangat beda, padahal kayunya sama. Karena itu program memisahkan &ldquo;warna&rdquo; dari
+&ldquo;terang-gelap&rdquo;.</p>
+
+<h3>Ruang warna YIQ dan kroma ternormalisasi</h3>
+<p>Model warna <b>YIQ</b> (materi 05, dipakai siaran TV analog) memecah warna menjadi 3 angka:</p>
+<ul>
+  <li><b>Y</b> = luminance (terang-gelap), sama dengan grayscale.</li>
+  <li><b>I</b> = sumbu warna oranye &harr; biru-hijau. <b>Q</b> = sumbu warna ungu &harr; hijau-kuning.</li>
+  <li>Untuk warna abu-abu (R = G = B), I dan Q bernilai <b>0</b>. Semakin berwarna, semakin jauh dari 0.</li>
+</ul>
+<p>I dan Q masih ikut membesar bila cahaya lebih terang. Karena itu program <b>membaginya dengan Y</b> (ditambah 20
+supaya piksel hitam tidak menghasilkan pembagian dengan angka sangat kecil). Hasilnya disebut <b>kroma
+ternormalisasi c1, c2</b>:</p>
+<div class="kotak rumus"><span class="kepala">Rumus</span>
+<span class="r">Y = 0.299 R + 0.587 G + 0.114 B</span>
+<span class="r">I = 0.596 R - 0.275 G - 0.321 B        Q = 0.212 R - 0.523 G + 0.311 B</span>
+<span class="r">c1 = 100 I / (Y + 20)                  c2 = 100 Q / (Y + 20)</span></div>
+<div class="kotak contoh"><span class="kepala">Contoh warna: kenapa c1, c2 berguna</span>
+[[h:tabel_yiq]]
+Lihat <b>meja kayu</b> dan <b>meja kayu di bayangan</b>: Y-nya beda jauh (110 vs 55), tetapi c1 tetap mirip (32.7 vs 28.4).
+Begitu juga foil terang dan foil di bayangan: c1, c2 sama-sama dekat 0. Jadi <b>bayangan tidak mengubah kroma</b>.
+Obat putih dan foil sama-sama punya c1, c2 &asymp; 0 (tidak berwarna), sedangkan kapsul merah dan obat kuning jauh dari 0.
+Kolom S (saturasi dari model HSI) juga menunjukkan hal yang sama: abu-abu &asymp; 0, berwarna &gt; 0.25.</div>
+[[gambar:L02_yiq.jpg|Dari kiri: foto dengan <b>pita tepi</b> (kuning, selebar [[n:L2_p]] piksel) yang dianggap latar;
+Y (terang-gelap); c1 dan c2 (abu-abu sedang = 0 = tidak berwarna). Blister terlihat netral di c1, sedangkan meja
+kayu tampak lebih terang (oranye = c1 positif).]]
+
+<h3>Warna latar dan jarak ke latar</h3>
+<p>Program <b>menganggap pinggir foto adalah latar</b> (orang memotret blister di tengah). Warna latar =
+<b>median</b> semua piksel di pita tepi. Median dipakai, bukan rata-rata, supaya sedikit piksel aneh
+(misalnya ujung jari di pinggir foto) tidak mengubah hasil. Hasil foto contoh: RGB latar = [[n:L2_latar]], kroma latar
+(b1, b2) = ([[n:L2_b1]], [[n:L2_b2]]).</p>
+<p>Lalu untuk setiap piksel dihitung <b>dua jarak</b> (jarak Euclid, materi 02):</p>
+<div class="kotak rumus"><span class="kepala">Rumus jarak</span>
+<span class="r">jarak kroma = &radic;( (c1 - b1)&sup2; + (c2 - b2)&sup2; )         &rarr; beda WARNA</span>
+<span class="r">jarak RGB   = &radic;( (R - Rl)&sup2; + (G - Gl)&sup2; + (B - Bl)&sup2; )   &rarr; beda TERANG + warna</span></div>
+[[gambar:L02_jarak.jpg|Peta jarak (semakin terang = semakin beda dari latar). Kiri: jarak kroma, blister tampak jelas
+karena meja berwarna oranye sedangkan blister abu-abu. Kanan: jarak RGB, obat putih paling terang karena paling
+beda dari meja yang gelap.]]
+
+<h3>Thresholding Otsu: memilih batas secara otomatis</h3>
+<p>Sekarang kita perlu angka batas T: &ldquo;jarak berapa yang dianggap <b>bukan latar</b>?&rdquo;. Batas tetap
+(misalnya 20) tidak akan cocok untuk semua foto. <b>Metode Otsu</b> memilih T dari <b>histogram</b> foto itu sendiri.</p>
+<div class="kotak ide"><span class="kepala">Analogi</span>
+Bayangkan 100 siswa berbaris menurut tinggi badan, dan kita ingin membagi menjadi dua kelompok &ldquo;pendek&rdquo; dan
+&ldquo;tinggi&rdquo;. Otsu mencoba <b>setiap kemungkinan garis potong</b>, lalu memilih garis yang membuat <b>rata-rata
+kedua kelompok paling berjauhan</b> (dengan memperhitungkan banyak anggotanya). Itu saja. Tidak ada belajar, tidak ada data
+lain. Hanya mencoba 256 kemungkinan dan memilih yang skornya terbesar.</div>
+<div class="kotak rumus"><span class="kepala">Rumus Otsu (variansi antar-kelas)</span>
+<span class="r">&sigma;B&sup2;(T) = w1(T) &middot; w2(T) &middot; [ &mu;1(T) - &mu;2(T) ]&sup2;</span>
+<span class="r">T terpilih = T yang membuat &sigma;B&sup2; paling besar   (T dicoba 0, 1, ..., 255)</span>
+w1, w2 = proporsi piksel kelas 1 (&le; T) dan kelas 2 (&gt; T); &mu;1, &mu;2 = rata-rata nilai tiap kelas.</div>
+<div class="kotak contoh"><span class="kepala">Contoh hitungan kecil</span>
+Ada 10 piksel: nilai 10 (3 piksel), 20 (2 piksel), 200 (4 piksel), 220 (1 piksel).
+<table class="angka">
+  <tr><th>coba T</th><th>kelas 1 (&le; T)</th><th>w1</th><th>&mu;1</th><th>w2</th><th>&mu;2</th><th>&sigma;B&sup2;</th></tr>
+  <tr><td>T = 10</td><td>10,10,10</td><td>0.3</td><td>10</td><td>0.7</td><td>151.4</td><td>0.3&middot;0.7&middot;141.4&sup2; = 4 199</td></tr>
+  <tr class="jumlah"><td>T = 20</td><td>10,10,10,20,20</td><td>0.5</td><td>14</td><td>0.5</td><td>204</td><td>0.5&middot;0.5&middot;190&sup2; = <b>9 025</b></td></tr>
+  <tr><td>T = 200</td><td>semua kecuali 220</td><td>0.9</td><td>96.7</td><td>0.1</td><td>220</td><td>0.9&middot;0.1&middot;123.3&sup2; = 1 368</td></tr>
+</table>
+T = 20 menang: kelompok {10, 20} dan {200, 220} paling terpisah. Persis seperti yang kita pilih dengan mata.</div>
+[[gambar:L02_otsu.png|Histogram jarak kroma (kiri) dan jarak RGB (kanan) foto contoh. Puncak kiri = latar (dekat 0),
+bukit kanan = blister. Garis ungu = nilai &sigma;B&sup2; untuk setiap T yang dicoba; garis merah = T terpilih (puncak
+garis ungu). Jarak kroma dipetakan 0..60 &rarr; 0..255, jadi T = [[n:L2_tk8]] berarti jarak kroma [[n:L2_tk]].]]
+
+<h3>Kode program</h3>
+[[fungsi:deteksi.kroma_yiq]]
+[[potong:deteksi.py|p = max(3, min(wa, ha) // PITA_TEPI)|15]]
+<ul class="penjelas-kode">
+  <li><b><code>pita</code></b>: mask 1 untuk piksel yang jaraknya &lt; p dari salah satu sisi foto.</li>
+  <li><b><code>nilai_tengah</code></b> = median: daftar diurutkan lalu diambil elemen tengah.</li>
+  <li><b><code>skala_8bit(jk, 0, 60)</code></b>: jarak 0..60 diubah ke 0..255 dan dibulatkan, karena histogram hanya punya 256 kotak.</li>
+  <li><b><code>acuan</code></b> menyimpan semua yang dibutuhkan untuk mengenali latar lagi di langkah 3, 6, dan 11.</li>
+</ul>
+[[fungsi:dip.m08_segmentasi.otsu]]
+<ul class="penjelas-kode">
+  <li>Loop <code>t</code> menambah satu kotak histogram ke kelas 1 setiap putaran (<code>n1</code> = banyaknya, <code>total1</code> = jumlah nilainya),
+    sehingga &mu;1 dan &mu;2 bisa dihitung tanpa mengulang dari awal.</li>
+  <li><code>sb</code> = &sigma;B&sup2;. T dengan <code>sb</code> terbesar disimpan di <code>batas</code>.</li>
+</ul>
+<div class="kotak kapan"><span class="kepala">Kapan YIQ/kroma dan Otsu dipakai?</span>
+<ul>
+  <li><b>Kroma ternormalisasi</b>: saat ingin membandingkan <b>warna</b> tanpa terganggu bayangan atau lampu, misalnya
+    memisahkan benda dari latar berwarna, deteksi kulit, buah matang.</li>
+  <li><b>Otsu</b>: saat histogram punya <b>dua kelompok</b> (dua bukit) yang jelas: objek vs latar. Kurang cocok bila
+    objek sangat kecil dibanding latar (bukitnya tidak terlihat) atau ada tiga kelompok atau lebih.</li>
+</ul></div>
+
+<!-- ======================= LANGKAH 3 ======================= -->
+<h2 class="langkah" id="l3">Langkah 3 &middot; Segmentasi ROI: Warna &amp; Tekstur + Morfologi <span class="materi">Materi 03 + 05 + 09</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Membuat mask <b>ROI</b> (<i>Region of Interest</i>, &ldquo;daerah yang menarik&rdquo; = blister) dari dua petunjuk:
+    <b>beda warna dari latar</b> ATAU <b>bertekstur seperti foil</b>. Mask dirapikan dengan morfologi.</div>
+  <div>Masukan</div><div>Foto kecil + <code>acuan</code> dari langkah 2</div>
+  <div>Keluaran</div><div>Mask ROI + keputusan: ada blister atau tidak (region terbesar &ge; 3% foto)</div>
+  <div>Fungsi</div><div><code>deteksi.mask_roi()</code>, <code>std_lokal()</code>, <code>rgb_ke_hsi()</code>, <code>opening/closing/isi_lubang()</code>, <code>label_region()</code></div>
+</div>
+
+<h3>Kenapa perlu dua petunjuk?</h3>
+<ul>
+  <li><b>Petunjuk WARNA</b> (jarak kroma &gt; T ATAU jarak RGB &gt; T dari langkah 2) bagus bila meja berwarna. Tetapi bila meja
+    <b>abu-abu</b> atau mengkilap, blister tidak beda warna dari meja. Selain itu <b>pantulan lampu</b> di meja yang
+    mengkilap juga &ldquo;beda dari latar&rdquo;.</li>
+  <li><b>Petunjuk TEKSTUR</b>: foil aluminium selalu berpola (titik-titik, kerutan, tepi kantong), sehingga nilai pikselnya
+    naik-turun dalam jarak dekat. Pantulan lampu berupa gradasi <b>halus</b>. Kekasaran diukur dengan <b>simpangan baku
+    lokal</b> 5&times;5 (dijelaskan lengkap di langkah 7). Batas kasar dipilih Otsu: T = [[n:L3_tsd]].</li>
+  <li>Kedua petunjuk hanya menerima region yang <b>tidak berwarna</b> (saturasi HSI <code>S &le; 0.3</code>), karena foil dan
+    plastik blister memang abu-abu/perak. Kain merah, permen, atau mainan berwarna dibuang.</li>
+</ul>
+
+<h3>Cara kerja</h3>
+<ol>
+  <li><b>Mask warna</b>: <code>jarak kroma &gt; [[n:L2_tk]] OR jarak RGB &gt; [[n:L2_tr]]</code>, lalu <b>opening 5&times;5</b> (buang bintik),
+    <b>closing 9&times;9</b> (sambung bagian foil yang terputus), <b>isi lubang</b> (obat dan kantong di dalam blister ikut menjadi ROI).</li>
+  <li>Region warna diberi label (N4). Yang dipilih: luas &ge; 0.5% foto, tidak menempel di pita tepi (&le; 30%), dan median S &le; 0.3.</li>
+  <li><b>Mask tekstur</b>: <code>std lokal &gt; T AND S &le; 0.3</code>, lalu closing 9&times;9, isi lubang, opening 9&times;9.
+    Region dengan luas &ge; 3% foto dipilih.</li>
+  <li><b>ROI = gabungan</b> (union) region dari kedua petunjuk. Foto contoh: [[n:L3_nwarna]] region dari warna, [[n:L3_ntekstur]] dari tekstur.</li>
+  <li>Bila region terbesar &lt; <b>3% foto</b> atau tidak ada region: foto dianggap <b>tidak berisi blister</b> (misalnya hanya koin
+    atau kancing berserakan) &rarr; <b>sisa obat = 0</b>, program berhenti.</li>
+</ol>
+[[gambar:L03_roi.jpg|Baris atas = petunjuk WARNA: (a) piksel beda dari latar masih berbintik, (b) setelah opening,
+closing, dan isi lubang, (c) region yang lolos syarat tidak berwarna. Baris bawah = petunjuk TEKSTUR: (d) std lokal
+(terang = kasar; foil kasar, obat halus), (e) piksel kasar DAN tidak berwarna, (f) setelah closing, isi lubang, opening.]]
+<p>Perhatikan panel (e): obat di dalam blister <b>tidak</b> kasar sehingga tampak sebagai lubang hitam. Setelah
+<b>isi lubang</b> (f), lubang itu tertutup dan seluruh blister menjadi satu region utuh. Penjelasan morfologi (opening,
+closing, isi lubang) dengan contoh kotak-kotak kecil ada di <b>Bab 7</b>.</p>
+[[gambar:L03_roi_akhir.jpg|ROI akhir (hijau) ditumpuk di atas foto kecil. Garis putus-putus kuning = kotak pembatas
+yang akan dipotong di langkah 4. Region terbesar = [[n:L3_terbesar]]% foto (&ge; 3%), jadi <b>ada blister</b>.|72]]
+
+<h3>Kode program</h3>
+[[fungsi:deteksi.mask_roi]]
+[[potong:deteksi.py|Yt = ke_abu(Ra, Ga, Ba)|9]]
+<ul class="penjelas-kode">
+  <li><code>ganjil(5 * skala)</code>: ukuran structuring element harus ganjil supaya punya titik tengah. <code>skala</code> = 1 di
+    tahap A; di tahap B ukurannya disesuaikan dengan resolusi potongan.</li>
+  <li><code>mt</code> = mask tekstur. <code>closing</code> lalu <code>isi_lubang</code> lalu <code>opening</code>: sambungkan, tutup, lalu buang yang sempit.</li>
+  <li><code>label_region(mt, wa, ha, 4)</code> memberi nomor setiap region (N4), lalu hanya region &ge; <code>MIN_LUAS_BLISTER</code> (3%) yang dipakai.</li>
+</ul>
+<div class="kotak kapan"><span class="kepala">Kapan dipakai?</span>
+<ul>
+  <li><b>ROI</b> dipakai hampir di semua aplikasi nyata: proses berat hanya dijalankan di daerah penting, latar diabaikan.</li>
+  <li><b>Petunjuk tekstur</b> berguna bila objek dan latar warnanya mirip tetapi permukaannya beda (kain vs kertas, rumput vs jalan).</li>
+</ul></div>
+
+<!-- ======================= LANGKAH 4 ======================= -->
+<h2 class="langkah" id="l4">Langkah 4 &middot; Cropping &amp; Resampling <span class="materi">Materi 01</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Kotak ROI dari foto kecil diubah ke koordinat foto <b>asli</b>, lalu hanya bagian itu yang diambil dan
+    di-sampling lagi dengan resolusi lebih tinggi.</div>
+  <div>Masukan</div><div>Kotak ROI (koordinat foto kecil), faktor tahap A = [[n:L1_fa]], foto asli</div>
+  <div>Keluaran</div><div>Potongan blister [[n:L4_w]] &times; [[n:L4_h]] piksel (bahan seluruh tahap B)</div>
+  <div>Fungsi</div><div><code>deteksi.tahap_a()</code> (bagian akhir) dan <code>deteksi.tahap_b_awal()</code> &rarr; <code>sampling_kotak()</code></div>
+</div>
+<h3>Cara kerja</h3>
+<ol>
+  <li>Kotak pembatas ROI diberi <b>margin</b> (1/30 dari ukuran kotak, minimal 2 piksel), supaya tepi blister tidak terpotong.</li>
+  <li>Koordinat dikali <b>f tahap A</b> ([[n:L1_fa]]) &rarr; koordinat foto asli: <b>[[n:L4_kotak]]</b>.</li>
+  <li>Faktor sampling tahap B dihitung dari ukuran foto <b>utuh</b> terhadap 640 px: f = ceil(1600/640) = <b>[[n:L4_f]]</b>.
+    Jadi skala kerja selalu setara foto 640 px, berapa pun resolusi kameranya.</li>
+  <li>Bagian kotak diambil dengan <code>sampling_kotak()</code> &rarr; [[n:L4_w]] &times; [[n:L4_h]] piksel.</li>
+</ol>
+[[gambar:L04_potong.jpg|Kiri: kotak (kuning) di foto asli. Kanan: potongan blister hasil cropping + sampling. Bandingkan
+dengan foto kecil langkah 1: potongan ini jauh lebih detail (tekstur foil dan pinggir obat terlihat), tetapi jumlah
+pikselnya tetap sedikit karena meja tidak ikut.]]
+[[potong:deteksi.py|m = max(2, (x1 - x0 + y1 - y0) // 30)|6]]
+<div class="kotak awas"><span class="kepala">Perhatian</span>
+Semua langkah tahap B (5 sampai 15) bekerja pada <b>potongan ini</b>, bukan foto utuh. Koordinat obat di hasil akhir
+adalah koordinat potongan; GUI menggambar elips di atas potongan tersebut.</div>

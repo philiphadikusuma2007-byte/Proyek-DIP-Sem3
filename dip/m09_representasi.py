@@ -26,7 +26,7 @@
 #     - momen region (Gonzalez, di luar slide): pusat, elips setara,
 #       kelonjongan, keterisian
 #
-# File ini TIDAK meng-import library apa pun (hanya modul dip sendiri).
+# File ini hanya meng-import modul dip sendiri (math hanya di dip/dasar.py).
 # =============================================================================
 from dip.dasar import PI, akar
 from dip.m03_spasial import jumlah_kotak, filter_minimum, filter_maksimum

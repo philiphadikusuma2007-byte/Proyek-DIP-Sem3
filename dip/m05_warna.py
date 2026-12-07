@@ -13,7 +13,7 @@
 #   * Jarak warna Euclid (De dari materi 02 dipakai di ruang RGB):
 #         De = sqrt( (R1-R2)^2 + (G1-G2)^2 + (B1-B2)^2 )
 #
-# File ini TIDAK meng-import library apa pun (hanya modul dip sendiri).
+# File ini hanya meng-import modul dip sendiri (math hanya di dip/dasar.py).
 # =============================================================================
 from dip.dasar import PI, akar, arccos
 

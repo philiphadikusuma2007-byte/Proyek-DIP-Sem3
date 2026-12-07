@@ -1,0 +1,113 @@
+<h1 class="bab" id="bab10"><span class="nomor">BAB 10</span>Hasil Uji, Keterbatasan &amp; Referensi</h1>
+
+<h2 id="b10-1">10.1 Cara menjalankan dan menguji</h2>
+<table class="lebar">
+  <tr><th style="width:43%">Perintah</th><th>Fungsinya</th></tr>
+  <tr><td><code>python main.py</code></td><td>Membuka jendela GUI.</td></tr>
+  <tr><td><code>python main.py foto1.jpg foto2.jpg</code></td><td>Hasil dan rumus setiap langkah dicetak di terminal.</td></tr>
+  <tr><td><code>python uji.py</code></td><td>Menguji semua foto di <code>gambar/</code> terhadap kunci <code>gambar/jawaban.txt</code>.</td></tr>
+  <tr><td><code>python uji_negatif/uji_negatif.py</code></td><td>16 foto benda bukan obat (stopkontak, koin, dadu, kancing, &hellip;): semua harus 0.</td></tr>
+  <tr><td><code>python uji_bentuk/uji_bentuk.py</code></td><td>16 foto obat berbagai bentuk: jumlah dan nama bentuk.</td></tr>
+  <tr><td><code>python penjelasan_pdf/buat_pdf.py</code></td><td>Membuat ulang PDF ini (butuh Pillow, matplotlib, pypdf, dan Microsoft Edge/Chrome).</td></tr>
+</table>
+<div class="kotak ide"><span class="kepala">Apa itu &ldquo;kunci&rdquo;?</span>
+Kunci = <b>jumlah obat yang benar</b> untuk setiap foto, <b>dihitung manual oleh manusia</b>, ditulis di <code>gambar/jawaban.txt</code> dengan format
+<code>nama_file|jumlah</code>. <code>uji.py</code> membandingkan jawaban program dengan kunci ini. Foto baru di <code>gambar/</code> harus ditambahkan
+kuncinya, kalau tidak foto itu dihitung salah.</div>
+
+<h2 id="b10-2">10.2 Hasil uji terakhir</h2>
+<table class="lebar">
+  <tr><th style="width:36%">Kumpulan foto</th><th style="width:16%">Benar</th><th>Catatan</th></tr>
+  <tr><td>Foto blister asli + bukan obat asli (<code>gambar/</code>)</td><td><b>24 dari 25</b></td><td>Termasuk 3 foto bukan obat (stopkontak &times;2, domino) yang sekarang benar 0.
+    Rata-rata 2.9 detik per foto (Python murni).</td></tr>
+  <tr><td>Benda bukan obat sintetis (<code>uji_negatif/</code>)</td><td><b>16 dari 16</b></td><td>Semua dijawab 0.</td></tr>
+  <tr><td>Obat berbagai bentuk sintetis (<code>uji_bentuk/</code>)</td><td><b>16 dari 16</b></td><td>Jumlah obat benar di semua foto.</td></tr>
+</table>
+
+<h2 id="b10-3">10.3 Keterbatasan yang diketahui</h2>
+<ul>
+  <li><b><i>WhatsApp 3.47.07 PM (1)</i>: hasil 9, seharusnya 10.</b> Satu obat berada di <b>bayangan tangan</b> yang gelap sehingga tidak cukup
+    terang dari foil. Dua cara koreksi pencahayaan sudah dicoba, tetapi keduanya membuat foto lain menjadi salah, jadi dibatalkan.</li>
+  <li><b><i>WhatsApp 5.32.39 PM</i>: jumlah benar (2) tetapi kebetulan.</b> Yang ditandai adalah dua pantulan foil di dekat jari; dua kapsul aslinya
+    terlewat. Memperbaikinya butuh perubahan besar di cara membelah region.</li>
+  <li><b><i>CobaNew.jpeg</i>: jumlah benar (1)</b>, tetapi yang ditandai hanya belahan putih kapsul; belahan merah ditolak &ldquo;luar&rdquo;
+    sehingga langkah 12 tidak menyatukannya.</li>
+  <li><b>Gambar katalog/iklan</b> (kemasan cetak berwarna, bukan foil asli) berada di luar cakupan, disimpan di <code>gambar/di_luar_cakupan/</code>.</li>
+  <li>Program mengandalkan anggapan: <b>pinggir foto adalah latar</b>, blister <b>tidak berwarna</b> (perak/bening), dan obat dalam satu foto
+    <b>sejenis</b> (ukurannya mirip).</li>
+</ul>
+<div class="kotak kapan"><span class="kepala">Tips memotret agar hasil bagus</span>
+Cahaya merata (hindari bayangan tangan/HP), blister di tengah foto dengan sedikit latar di sekelilingnya, tidak terlalu miring, dan jari
+tidak menutupi kantong.</div>
+
+<h2 id="b10-4">10.4 Hubungan dengan materi kuliah</h2>
+<table class="lebar kecil">
+  <tr><th style="width:30%">Materi (file di D:\DIP)</th><th>Dipakai di langkah</th></tr>
+  <tr><td>01 Introduction to DIP I</td><td>1 sampling, 4 cropping; citra sebagai matriks f(x,y)</td></tr>
+  <tr><td>02 Introduction to DIP II</td><td>konektivitas N4/N8 (3, 11), jarak Euclid (2, 9, 11)</td></tr>
+  <tr><td>02 Image Enhancement</td><td>histogram (2&ndash;9), thresholding (2&ndash;10), operasi logika (10)</td></tr>
+  <tr><td>03 Spatial Filtering</td><td>lowpass &amp; rata-rata lokal (5, 7), median (5), filter min/maks (8)</td></tr>
+  <tr><td>04 Frequency Domain</td><td>tidak dipakai (Bab 9)</td></tr>
+  <tr><td>05 Color Image Processing</td><td>YIQ (2, 6, 9), HSI (3, 6, 10, 11)</td></tr>
+  <tr><td>06 Image Restoration</td><td>model noise, deteksi salt &amp; pepper, median (5)</td></tr>
+  <tr><td>07 Image Compression</td><td>tidak dipakai (hanya decode JPEG oleh Pillow)</td></tr>
+  <tr><td>08 Image Segmentation</td><td>thresholding, Otsu, region splitting, pelabelan (2, 3, 7&ndash;11)</td></tr>
+  <tr><td>09 Representation &amp; Description</td><td>morfologi (3, 7, 8, 10&ndash;12), chain code, deskriptor, momen (11, 14, 15)</td></tr>
+  <tr><td>visualisasi_morfologi_interaktif_v2.html</td><td>erosi/dilasi dengan SE (Bab 7.1)</td></tr>
+</table>
+<p class="kecil-abu">Otsu, momen/elips setara, convex hull, signature, top-hat, dan hole filling berasal dari buku Gonzalez &amp; Woods
+(<i>Digital Image Processing</i>), di luar slide, tetapi semuanya tetap rumus yang bisa dihitung tangan.</p>
+
+<h2 id="b10-5">10.5 Glosarium</h2>
+<table class="lebar kecil">
+  <tr><th style="width:21%">Istilah</th><th>Arti singkat</th></tr>
+  <tr><td>Piksel</td><td>Titik terkecil gambar; berisi angka R, G, B (0&ndash;255).</td></tr>
+  <tr><td>Grayscale / Y</td><td>Satu angka terang-gelap per piksel: Y = 0.299R + 0.587G + 0.114B.</td></tr>
+  <tr><td>Kroma (c1, c2)</td><td>Warna tanpa terang-gelap; 0 = abu-abu.</td></tr>
+  <tr><td>Saturasi (S)</td><td>Kepekatan warna (0 = abu-abu, 1 = warna murni).</td></tr>
+  <tr><td>Mask / citra biner</td><td>Gambar berisi 0/1 hasil threshold atau aturan.</td></tr>
+  <tr><td>Threshold (T)</td><td>Angka batas; piksel &gt; T menjadi 1.</td></tr>
+  <tr><td>Otsu</td><td>Cara memilih T otomatis dari histogram (variansi antar-kelas terbesar).</td></tr>
+  <tr><td>ROI</td><td>Region of Interest: daerah yang diproses (blister).</td></tr>
+  <tr><td>SE</td><td>Structuring element: &ldquo;stempel&rdquo; k&times;k pada morfologi.</td></tr>
+  <tr><td>Erosi / dilasi</td><td>Menipiskan / menebalkan region.</td></tr>
+  <tr><td>Opening / closing</td><td>Buang bagian kecil / tutup celah kecil.</td></tr>
+  <tr><td>Top-hat</td><td>Citra dikurangi opening-nya: benda terang kecil di atas latar.</td></tr>
+  <tr><td>Std lokal</td><td>Simpangan baku di jendela kecil: ukuran kekasaran.</td></tr>
+  <tr><td>Foil (Yf, c1f, c2f)</td><td>Contoh kecerahan dan kroma foil di foto, dari piksel yang kasar.</td></tr>
+  <tr><td>Region / label</td><td>Kelompok piksel 1 yang tersambung; diberi nomor.</td></tr>
+  <tr><td>N4 / N8</td><td>4 tetangga sisi / 8 tetangga (sisi + diagonal).</td></tr>
+  <tr><td>Cincin</td><td>Pita di sekeliling region (dilasi besar &minus; dilasi kecil) sebagai pembanding.</td></tr>
+  <tr><td>Keterisian</td><td>Luas region / luas elips setaranya (&asymp; 1 = rapi).</td></tr>
+  <tr><td>Kelonjongan</td><td>a / b elips setara (1 = bulat).</td></tr>
+  <tr><td>Soliditas</td><td>Luas / luas convex hull (&asymp; 1 = cembung).</td></tr>
+  <tr><td>Chain code</td><td>Pinggiran region sebagai deret arah 0&ndash;7.</td></tr>
+  <tr><td>Signature</td><td>Jarak pusat ke pinggir sepanjang pinggiran; puncak = sudut.</td></tr>
+  <tr><td>Bitplane</td><td>Gambar 0/1 dari satu bit tiap piksel (Bab 9).</td></tr>
+  <tr><td>Kunci</td><td>Jumlah obat yang benar (hitungan manusia) di <code>jawaban.txt</code>.</td></tr>
+</table>
+
+<h2 id="b10-6">10.6 Daftar fungsi penting</h2>
+<table class="lebar kecil">
+  <tr><th style="width:30%">Fungsi (file)</th><th style="width:38%">Masukan &rarr; keluaran</th><th>Dipakai di</th></tr>
+  <tr><td><code>baca_gambar</code> (masukan.py)</td><td>path &rarr; lebar, tinggi, bytes RGB</td><td>main.analisis</td></tr>
+  <tr><td><code>analisis_data</code> (deteksi.py)</td><td>lebar, tinggi, bytes &rarr; dict hasil</td><td>main.analisis</td></tr>
+  <tr><td><code>tahap_a</code> (deteksi.py)</td><td>foto &rarr; acuan latar, kotak blister / alasan kosong</td><td>langkah 1&ndash;4</td></tr>
+  <tr><td><code>tahap_b_awal</code> (deteksi.py)</td><td>foto, kotak &rarr; Konteks c (R, G, B, Y, c1, c2, S, roi)</td><td>langkah 4&ndash;6</td></tr>
+  <tr><td><code>tahap_b_peta</code> (deteksi.py)</td><td>c &rarr; mask kandidat (+ Yf, foil)</td><td>langkah 7&ndash;10</td></tr>
+  <tr><td><code>fitur / nilai / evaluasi / belah</code></td><td>piksel region &rarr; deskriptor / alasan / diterima-ditolak</td><td>langkah 11</td></tr>
+  <tr><td><code>gabung_kapsul / coba_gabung</code></td><td>daftar diterima &rarr; kapsul utuh</td><td>langkah 12</td></tr>
+  <tr><td><code>ukuran_acuan / lengkapi_serpihan</code></td><td>daftar &rarr; luas acuan / obat dilengkapi</td><td>langkah 13</td></tr>
+  <tr><td><code>deskripsi_bentuk / nama_bentuk</code></td><td>region &rarr; keliling, sudut, nama bentuk</td><td>langkah 14</td></tr>
+  <tr><td><code>sampling_kotak</code> (dip/dasar.py)</td><td>bytes, kotak, f &rarr; w, h, R, G, B</td><td>1, 4</td></tr>
+  <tr><td><code>histogram, rata_dan_std, skala_8bit</code> (m02)</td><td>list 0..255 &rarr; 256 hitungan / mean, std / skala</td><td>2&ndash;9</td></tr>
+  <tr><td><code>rata_dan_std_lokal, median3, konvolusi3</code> (m03)</td><td>gambar &rarr; gambar terfilter</td><td>5, 7</td></tr>
+  <tr><td><code>filter_minimum, filter_maksimum</code> (m03)</td><td>gambar, k &rarr; min/maks k&times;k</td><td>8</td></tr>
+  <tr><td><code>ke_abu, rgb_ke_hsi, jarak_warna</code> (m05)</td><td>R, G, B &rarr; Y / H, S, I / jarak</td><td>2, 3, 6</td></tr>
+  <tr><td><code>cek_salt_pepper, estimasi_noise</code> (m06)</td><td>gambar &rarr; persen impulse / tingkat noise</td><td>5</td></tr>
+  <tr><td><code>otsu, label_region</code> (m08)</td><td>histogram &rarr; T / mask &rarr; daftar region</td><td>2&ndash;3, 7&ndash;12</td></tr>
+  <tr><td><code>erosi, dilasi, opening, closing, isi_lubang</code> (m09)</td><td>mask, k &rarr; mask</td><td>3, 7, 10&ndash;12</td></tr>
+  <tr><td><code>top_hat, opening_abu</code> (m09)</td><td>gambar, k &rarr; top-hat, opening</td><td>8</td></tr>
+  <tr><td><code>momen, chain_code, keliling, selubung_cembung, signature, hitung_puncak</code> (m09)</td><td>piksel region &rarr; deskriptor</td><td>11, 14, 15</td></tr>
+  <tr><td><code>gambar_hasil</code> (tampilan.py)</td><td>dict hasil &rarr; gambar elips + nomor</td><td>GUI</td></tr>
+</table>

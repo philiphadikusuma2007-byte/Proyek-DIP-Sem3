@@ -1,0 +1,118 @@
+<h1 class="bab" id="bab9"><span class="nomor">BAB 9</span>Teknik yang Tidak Dipakai (dan Alasannya)</h1>
+
+<p class="lead">Mengetahui <b>kenapa</b> sebuah teknik tidak dipakai sama pentingnya dengan mengetahui teknik yang dipakai. Bab ini
+membahas teknik dari materi kuliah yang tidak ada di alur 15 langkah, dimulai dengan <b>bitplane slicing</b> secara lengkap.</p>
+
+<h2 id="b9-1">9.1 Bitplane slicing (pemisahan bidang bit)</h2>
+
+<h3>Apa itu?</h3>
+<p>Setiap piksel grayscale 8-bit adalah angka 0&ndash;255, yang di dalam komputer disimpan sebagai <b>8 bit</b> (8 digit biner 0/1).
+<b>Bitplane slicing</b> memisahkan gambar menjadi <b>8 gambar hitam-putih</b>: gambar ke-k berisi bit ke-k dari setiap piksel.</p>
+<div class="kotak rumus"><span class="kepala">Rumus</span>
+<span class="r">nilai = b7&middot;128 + b6&middot;64 + b5&middot;32 + b4&middot;16 + b3&middot;8 + b2&middot;4 + b1&middot;2 + b0&middot;1</span>
+<span class="r">bitplane k:  B_k(x, y) = ( f(x, y) &gt;&gt; k ) &amp; 1          (0 atau 1)</span>
+<b>bit 7 = MSB</b> (<i>most significant bit</i>, paling berpengaruh, bernilai 128). <b>bit 0 = LSB</b> (<i>least significant bit</i>, bernilai 1).</div>
+
+<h3>Contoh angka dengan piksel dari foto contoh</h3>
+[[h:tabel_bit]]
+<div class="kotak contoh"><span class="kepala">Membaca tabel</span>
+Obat putih 189 = 128 + 32 + 16 + 8 + 4 + 1 &rarr; <code>10111101</code>. Foil 133 = 128 + 4 + 1 &rarr; <code>10000101</code>.<br>
+<b>Bit 7</b> obat dan foil <b>sama-sama 1</b> (keduanya &ge; 128). <b>Bit 5, 4, 3</b> obat = 1 tetapi foil = 0: di bitplane 5&ndash;3
+obat tampak putih dan foil hitam. Foil gelap 83 (&lt; 128) punya bit 7 = 0.<br>
+<b>Jebakan:</b> 127 = <code>01111111</code> dan 128 = <code>10000000</code> hanya berbeda 1 tingkat kecerahan, tetapi <b>kedelapan bitnya
+berbeda semua</b>. Jadi bitplane tidak mengukur &ldquo;mirip atau tidak&rdquo;; ia hanya memecah angka.</div>
+
+<h3>Apa yang berubah pada gambar?</h3>
+[[gambar:B8_bitplane.jpg|Grayscale Y potongan blister dan kedelapan bitplane-nya. <b>Bit 7</b> = sama dengan threshold tetap di 128:
+obat, sebagian besar foil terang, dan pantulan sama-sama putih. <b>Bit 6&ndash;4</b> masih memperlihatkan bentuk obat dan kantong.
+<b>Bit 3&ndash;0</b> semakin mirip <b>noise acak</b>, karena perubahan 1&ndash;8 tingkat kecerahan tidak terlihat mata dan sangat
+dipengaruhi noise sensor.]]
+<ul>
+  <li><b>Bit-bit tinggi (7, 6, 5)</b> membawa <b>struktur</b> gambar (bentuk besar, terang-gelap utama).</li>
+  <li><b>Bit-bit rendah (2, 1, 0)</b> membawa <b>detail halus dan noise</b>. Menghapusnya hampir tidak mengubah tampilan.</li>
+</ul>
+
+<h3>Fungsi dan kegunaannya</h3>
+<table class="lebar">
+  <tr><th style="width:27%">Kegunaan</th><th>Penjelasan dan contoh</th></tr>
+  <tr><td><b>Melihat kontribusi bit</b></td><td>Materi Image Enhancement: memahami bit mana yang membawa informasi visual. Contoh dosen
+    <code>D:\DIP\bitplane.py</code> membuat GUI dengan checkbox &ldquo;centang untuk MENGHILANGKAN bit&rdquo;: piksel di-AND dengan
+    mask, misalnya menghapus bit 0&ndash;3 &rarr; <code>f &amp; 0b11110000</code>.</td></tr>
+  <tr><td><b>Kompresi</b> (materi 07)</td><td><i>Bit-plane coding</i>: setiap bitplane dikompres terpisah. Bitplane tinggi berisi area
+    besar yang seragam sehingga sangat mudah dikompres; bitplane rendah bisa dibuang (lossy) dengan sedikit penurunan kualitas.</td></tr>
+  <tr><td><b>Steganografi / watermark</b></td><td>Menyembunyikan pesan di <b>LSB</b>: mengubah bit 0 hanya mengubah kecerahan &plusmn;1, tidak
+    terlihat mata. Tantangan dosen <code>dip_hidden_text_gui.py</code> memakai fungsi <code>bit_plane()</code> untuk menampilkan tulisan
+    tersembunyi pada bitplane tertentu.</td></tr>
+  <tr><td><b>Mengurangi tingkat keabuan</b></td><td>Menyimpan hanya 4 bit tinggi = 16 tingkat keabuan (kuantisasi, materi 01). Gambar masih
+    dikenali, ukuran data setengahnya.</td></tr>
+</table>
+<div class="kotak contoh"><span class="kepala">Contoh kasus: menghapus bit 0&ndash;3 (seperti bitplane.py)</span>
+<code>f &amp; 0b11110000</code>: obat 189 &rarr; <b>176</b>, foil 133 &rarr; <b>128</b>, foil gelap 83 &rarr; <b>80</b>.
+Perbedaan obat&ndash;foil tetap terlihat (176 vs 128), jadi gambar hampir sama di mata, tetapi hanya tersisa 16 tingkat keabuan
+(gradasi halus menjadi &ldquo;bertingkat&rdquo;).<br><br>
+<b>Contoh kasus: menyembunyikan huruf di LSB.</b> Huruf &ldquo;A&rdquo; = 65 = <code>01000001</code>. Ke-8 bit itu ditulis ke bit 0 dari 8 piksel
+foil berurutan: 133 (<code>...101</code>) bit 0 = 1 &rarr; diganti 0 &rarr; <b>132</b>; dan seterusnya. Setiap piksel berubah paling banyak 1,
+tidak terlihat. Untuk membacanya, cukup ambil bitplane 0.</div>
+
+<h3>Kapan dipakai?</h3>
+<div class="kotak kapan"><span class="kepala">Cocok</span>
+<ul>
+  <li>Steganografi dan watermark (menyembunyikan/membaca data di LSB).</li>
+  <li>Kompresi per-bitplane dan analisis berapa bit yang sebenarnya dibutuhkan.</li>
+  <li>Belajar/visualisasi: memahami representasi biner citra digital.</li>
+  <li>Memeriksa apakah gambar sudah dimanipulasi (pola LSB yang tidak wajar).</li>
+</ul></div>
+<div class="kotak awas"><span class="kepala">Tidak cocok (dan kenapa tidak dipakai di program ini)</span>
+<ul>
+  <li><b>Bit 7 = threshold tetap 128.</b> Program butuh threshold yang <b>menyesuaikan</b> foto (Otsu) dan bahkan menyesuaikan <b>lokasi</b> (top-hat),
+    karena lampu berbeda-beda. Foto yang lebih gelap bisa membuat obat 120 dan foil 70: bit 7 keduanya 0, obat hilang.</li>
+  <li><b>Batas bit tidak sesuai dengan batas benda.</b> Nilai 127 dan 128 hampir sama tetapi bitnya berbeda semua; obat 189 dan pantulan foil 190
+    hampir sama dan bitnya juga mirip. Jadi bitplane bisa <b>memecah satu obat</b> (bila nilainya di sekitar 128) dan <b>menyatukan obat dengan
+    pantulan</b>.</li>
+  <li><b>Bit rendah hanya noise</b> pada foto HP; tidak ada informasi tentang obat di sana.</li>
+  <li>Pertanyaan yang ingin dijawab program adalah &ldquo;<b>lebih terang dari foil di sekitarnya?</b>&rdquo; dan &ldquo;<b>lebih halus?</b>&rdquo;. Keduanya
+    adalah <b>perbandingan</b> antar piksel, bukan pola bit satu piksel.</li>
+</ul></div>
+<h3>Kalau ingin mencobanya dengan gaya proyek ini (Python murni)</h3>
+<div class="kode"><div class="kode-judul">contoh latihan, BUKAN bagian program</div><pre><span class="kw">def</span> <span class="fn">bitplane</span>(Y8, k):
+    <span class="cm"># Y8 = list int 0..255 (grayscale); hasil = mask 0/1 bit ke-k</span>
+    <span class="kw">return</span> [(v &gt;&gt; k) &amp; <span class="nu">1</span> <span class="kw">for</span> v <span class="kw">in</span> Y8]
+
+<span class="kw">def</span> <span class="fn">hapus_bit</span>(Y8, daftar_bit):
+    <span class="cm"># seperti bitplane.py dosen: bit yang dicentang dibuat 0</span>
+    mask = <span class="nu">255</span>
+    <span class="kw">for</span> k <span class="kw">in</span> daftar_bit:
+        mask ^= (<span class="nu">1</span> &lt;&lt; k)
+    <span class="kw">return</span> [v &amp; mask <span class="kw">for</span> v <span class="kw">in</span> Y8]
+
+<span class="cm"># contoh: hapus_bit([189, 133, 83], [0, 1, 2, 3])  -&gt;  [176, 128, 80]</span></pre></div>
+
+<h2 id="b9-2">9.2 Teknik lain yang tidak dipakai</h2>
+[[gambar:B8_lain.jpg|Dua teknik yang tersedia di <code>dip/</code> tetapi tidak dipakai di alur. Tengah: <b>histogram equalization</b> membuat kontras
+lebih kuat, tetapi pola foil ikut menonjol (dan pantulan makin terang). Kanan: <b>Sobel</b> menemukan tepi, tetapi foil penuh tepi kecil
+sehingga pinggir obat tenggelam di antara tepi foil.]]
+<table class="lebar kecil">
+  <tr><th style="width:21%">Teknik (materi)</th><th style="width:37%">Apa itu &amp; kapan cocok</th><th>Kenapa tidak dipakai di program ini</th></tr>
+  <tr><td><b>Citra negatif</b> (02)<br><span class="kecil-abu">contoh dosen: negativeimage.py</span></td><td><code>s = 255 &minus; r</code>. Cocok untuk melihat detail di daerah
+    gelap (misalnya foto rontgen).</td><td>Hanya membalik terang-gelap; informasi tidak bertambah. Top-hat sudah menangani &ldquo;terang vs sekitar&rdquo;.</td></tr>
+  <tr><td><b>Contrast stretching, gamma</b> (02)<br><span class="kecil-abu"><code>lut_stretching, lut_gamma</code></span></td><td>Meregangkan rentang nilai. Cocok untuk foto pudar/gelap agar enak dilihat.</td>
+    <td>Program tidak memakai threshold tetap; semua batas dibandingkan dengan foil di foto yang sama, jadi perubahan kontras global tidak dibutuhkan.</td></tr>
+  <tr><td><b>Histogram equalization</b> (02)<br><span class="kecil-abu"><code>lut_equalization</code></span></td><td>Meratakan histogram agar kontras maksimal. Cocok untuk tampilan/visual.</td>
+    <td>Mengubah nilai secara tidak linear: jarak obat&ndash;foil tidak lagi sebanding dengan aslinya, dan noise/tekstur ikut diperkuat.</td></tr>
+  <tr><td><b>Graylevel slicing</b> (02)<br><span class="kecil-abu"><code>graylevel_slicing</code></span></td><td>Menonjolkan rentang nilai tertentu. Cocok bila objek punya rentang kecerahan yang diketahui.</td>
+    <td>Rentang kecerahan obat berubah di setiap foto (lampu). Diganti oleh top-hat + Otsu yang menyesuaikan diri.</td></tr>
+  <tr><td><b>Deteksi tepi Sobel</b> (03, 08)<br><span class="kecil-abu"><code>sobel</code></span></td><td><code>|Gx| + |Gy|</code>. Cocok untuk benda berpinggir jelas di latar polos.</td>
+    <td>Foil penuh tepi kecil; pinggir obat tidak menonjol. Aturan berbasis Sobel pernah dicoba dan membuat beberapa foto menjadi salah, jadi dihapus.</td></tr>
+  <tr><td><b>Region growing</b> (08)<br><span class="kecil-abu"><code>region_growing</code></span></td><td>Mulai dari seed, tambah tetangga yang mirip. Cocok bila ada titik awal yang pasti.</td>
+    <td>Tersedia di <code>dip/</code>; penggabungan kapsul dan serpihan dikerjakan dengan closing + aturan yang lebih mudah dikendalikan.</td></tr>
+  <tr><td><b>Domain frekuensi / DFT</b> (04)</td><td>Gambar diuraikan menjadi gelombang. Cocok untuk menghapus noise periodik (garis-garis), filter besar.</td>
+    <td>Tidak ada noise periodik pada foto blister. Tanpa numpy, DFT 2D sangat lambat di Python murni. Filter spasial kecil sudah cukup.</td></tr>
+  <tr><td><b>Kompresi</b> (07)</td><td>Memperkecil ukuran file (JPEG = DCT + kuantisasi + Huffman).</td>
+    <td>Program tidak menyimpan gambar terkompresi. Membuka (decode) file JPG dikerjakan Pillow di <code>masukan.py</code>, sebagai input.</td></tr>
+  <tr><td><b>Machine learning</b> (CNN, k-means, SVM)</td><td>Model belajar dari contoh.</td>
+    <td><b>Dilarang</b> oleh aturan proyek. Semua keputusan berupa rumus dan aturan yang bisa dijelaskan.</td></tr>
+</table>
+<div class="kotak ide"><span class="kepala">Pelajaran umum</span>
+Teknik yang memakai <b>satu angka untuk seluruh foto</b> (threshold tetap, bitplane, slicing) rapuh terhadap perubahan lampu. Program ini
+memilih teknik yang <b>membandingkan dengan sekitar</b> (top-hat, cincin, std lokal) atau yang <b>menghitung batas dari foto itu sendiri</b>
+(Otsu). Itulah kunci agar satu program bisa bekerja pada banyak foto yang berbeda.</div>

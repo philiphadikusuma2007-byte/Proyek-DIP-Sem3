@@ -1,0 +1,106 @@
+<h1 class="bab" id="bab2"><span class="nomor">BAB 2</span>Dasar Citra Digital (Wajib Dibaca Pemula)</h1>
+
+<p class="lead">Sebelum masuk ke program, kita samakan dulu &ldquo;bahasa&rdquo;-nya: apa itu piksel, RGB, grayscale,
+mask, dan tetangga. Semua langkah program hanya memainkan angka-angka ini.</p>
+
+<h2 id="b2-1">2.1 Foto = tabel angka (piksel)</h2>
+<p>Foto digital sebenarnya adalah <b>tabel (matriks) titik-titik kecil</b> yang disebut <b>piksel</b>
+(<i>picture element</i>). Foto contoh berukuran [[n:L1_w0]] &times; [[n:L1_h0]], artinya ada [[n:L1_w0]] kolom dan
+[[n:L1_h0]] baris = <b>[[n:L1_npiksel0]] piksel</b>. Setiap piksel menyimpan <b>3 angka</b>: banyaknya cahaya
+<b>Merah (R)</b>, <b>Hijau (G)</b>, dan <b>Biru (B)</b>. Masing-masing angka 0 sampai 255 (8 bit):</p>
+<ul>
+  <li><b>0</b> = tidak ada cahaya warna itu sama sekali, <b>255</b> = paling terang.</li>
+  <li>(0, 0, 0) = hitam, (255, 255, 255) = putih, (255, 0, 0) = merah murni, (255, 255, 0) = kuning.</li>
+  <li>Bila R, G, B hampir sama, warnanya <b>abu-abu</b> (tidak berwarna). Foil aluminium dan obat putih termasuk di sini.</li>
+</ul>
+[[gambar:b2_piksel_rgb.jpg|Kiri: foto terlihat mulus. Kanan: bagian kecil (kotak kuning) diperbesar sampai terlihat
+kotak-kotak pikselnya. Setiap kotak berisi tiga angka R, G, B. Kotak kiri = foil (sekitar 155&ndash;165),
+kotak kanan = obat putih (sekitar 185&ndash;195). Itulah satu-satunya &ldquo;informasi&rdquo; yang dimiliki program.]]
+
+<div class="kotak ide"><span class="kepala">Bayangkan</span>
+Foto itu seperti <b>lembar Excel raksasa</b>: setiap sel berisi tiga angka. Program tidak &ldquo;melihat&rdquo; obat;
+program hanya bisa menjumlah, membandingkan, dan mengurutkan angka di sel-sel itu. Tugas kita adalah menyusun
+rumus yang membuat sel-sel obat &ldquo;menyala&rdquo; dan sel-sel lain &ldquo;padam&rdquo;.</div>
+
+<h2 id="b2-2">2.2 Kanal warna dan grayscale</h2>
+<p>Tiga angka R, G, B bisa dipisah menjadi tiga gambar abu-abu yang disebut <b>kanal</b>. Bila tiga angka itu digabung
+menjadi satu angka &ldquo;terang-gelap&rdquo;, hasilnya disebut <b>grayscale</b> (citra keabuan). Program memakai rumus
+<b>luminance Y</b> dari model warna YIQ (materi 05):</p>
+<div class="kotak rumus"><span class="kepala">Rumus grayscale (luminance)</span>
+<span class="r">Y = 0.299 R + 0.587 G + 0.114 B</span>
+Bobot hijau paling besar karena mata manusia paling peka terhadap hijau, biru paling kecil.</div>
+<div class="kotak contoh"><span class="kepala">Contoh angka</span>
+Piksel obat putih (R, G, B) = ([[n:L6_r]], [[n:L6_g]], [[n:L6_b]]) &rarr;
+Y = 0.299&times;[[n:L6_r]] + 0.587&times;[[n:L6_g]] + 0.114&times;[[n:L6_b]] = <b>[[n:L6_y]]</b> (terang).
+Piksel merah kapsul (190, 32, 46) &rarr; Y = 56.8 + 18.8 + 5.2 = <b>80.8</b> (gelap!). Jadi merah yang
+mencolok di mata ternyata <b>lebih gelap</b> dari foil. Inilah alasan program butuh langkah warna (langkah 9) selain langkah
+terang (langkah 8).</div>
+[[gambar:b2_kanal.jpg|Satu foto dipecah menjadi kanal R, G, B dan grayscale Y. Karena obat dan foil sama-sama
+tidak berwarna, keempat gambar abu-abu ini hampir sama.]]
+
+<h2 id="b2-3">2.3 Bagaimana program menyimpan piksel: indeks <code>y*W + x</code></h2>
+<p>Program ini <b>tidak</b> memakai numpy, jadi gambar disimpan sebagai <b>list Python biasa</b> yang
+memanjang. Baris pertama ditaruh dulu, lalu baris kedua di belakangnya, dan seterusnya. Piksel di kolom
+<code>x</code>, baris <code>y</code>, pada gambar selebar <code>W</code> ada di indeks:</p>
+<div class="kotak rumus"><span class="kepala">Rumus indeks</span>
+<span class="r">i = y * W + x          x = i % W        y = i // W</span>
+Tetangga kiri = i&minus;1, kanan = i+1, atas = i&minus;W, bawah = i+W.</div>
+[[gambar:b2_indeks.png|Gambar selebar W = 7. Piksel p = (3, 1) ada di indeks 1&times;7 + 3 = 10. Kotak biru = 4
+tetangga langsung (N4), kotak oranye = 4 tetangga diagonal. Biru + oranye = 8 tetangga (N8).|78]]
+<p>Satu warna disimpan dalam <b>tiga list terpisah</b> <code>R</code>, <code>G</code>, <code>B</code>. Grayscale
+<code>Y</code>, mask, peta tekstur, semuanya juga list sepanjang <code>W*H</code> dengan aturan indeks yang sama.
+File foto aslinya (dari <code>masukan.py</code>) berupa deretan byte <code>R,G,B,R,G,B,...</code>, sehingga byte
+kanal <code>c</code> piksel (x, y) ada di <code>(y*W + x)*3 + c</code>.</p>
+[[fungsi:masukan.baca_gambar]]
+<ul class="penjelas-kode">
+  <li><b>Baris <code>exif_transpose</code></b>: foto HP sering disimpan miring dan arah putarnya dicatat di metadata
+    EXIF. Baris ini memutar foto ke arah yang benar.</li>
+  <li><b><code>convert("RGB")</code></b>: PNG bisa punya kanal transparan (RGBA), jadi semuanya diseragamkan menjadi 3 kanal.</li>
+  <li><b><code>img.tobytes()</code></b>: hasil akhirnya hanya angka mentah. Sejak titik ini <b>tidak ada library
+    pengolahan citra</b> yang dipakai lagi.</li>
+</ul>
+
+<h2 id="b2-4">2.4 Mask (citra biner): 0 atau 1</h2>
+<p><b>Mask</b> adalah gambar yang isinya hanya <b>0</b> (hitam, &ldquo;bukan&rdquo;) atau <b>1</b> (putih,
+&ldquo;ya&rdquo;). Mask dibuat dengan <b>thresholding</b>: setiap piksel dibandingkan dengan angka batas
+<b>T</b>. Hampir semua keputusan program berbentuk mask: &ldquo;apakah piksel ini bagian blister?&rdquo;,
+&ldquo;apakah piksel ini kandidat obat?&rdquo;.</p>
+<div class="kotak rumus"><span class="kepala">Thresholding</span>
+<span class="r">mask(x, y) = 1  bila  Y(x, y) > T,   selain itu 0</span></div>
+[[gambar:b2_mask.jpg|Grayscale (kiri) diberi threshold T = [[n:B2_T]] (tengah): piksel yang lebih terang dari [[n:B2_T]] menjadi
+putih. Kanan: isi mask di kotak kecil berupa angka 0/1. Perhatikan bahwa threshold <b>tetap</b> seperti ini
+belum cukup: sebagian pantulan foil ikut putih, dan obat yang agak gelap bisa hilang. Program memakai cara yang lebih pintar
+(Bab 5).]]
+<p>Mask bisa digabung dengan <b>operasi logika</b> seperti di Python:</p>
+<table class="lebar">
+  <tr><th style="width:22%">Operasi</th><th style="width:30%">Arti</th><th>Contoh di program</th></tr>
+  <tr><td><b>AND</b> (dan)</td><td>1 bila <b>kedua</b> mask 1</td><td>kandidat = di dalam blister <b>AND</b> permukaan halus</td></tr>
+  <tr><td><b>OR</b> (atau)</td><td>1 bila <b>salah satu</b> mask 1</td><td>obat = lebih terang dari foil <b>OR</b> warnanya beda</td></tr>
+  <tr><td><b>NOT</b> (bukan)</td><td>0 jadi 1, 1 jadi 0</td><td>cincin = dilasi besar <b>AND NOT</b> dilasi kecil</td></tr>
+</table>
+
+<h2 id="b2-5">2.5 Tetangga (N4, N8) dan region</h2>
+<p>Banyak operasi melihat piksel <b>bersama tetangganya</b>. Ada dua definisi tetangga (materi 02,
+&ldquo;Connectivity&rdquo;):</p>
+<ul>
+  <li><b>N4</b>: 4 tetangga yang berbagi sisi (atas, bawah, kiri, kanan).</li>
+  <li><b>N8</b>: N4 ditambah 4 tetangga diagonal.</li>
+</ul>
+<p><b>Region</b> (komponen terhubung) adalah sekumpulan piksel bernilai 1 yang saling tersambung lewat tetangga.
+Satu obat di mask kandidat = satu region. Menghitung obat pada dasarnya adalah <b>menghitung region</b> yang lolos
+pemeriksaan. Detail N4 vs N8 ada di Bab 7.</p>
+
+<h2 id="b2-6">2.6 Operasi titik vs operasi tetangga</h2>
+<p>Semua teknik DIP bisa dibagi menurut <b>berapa piksel yang dilihat</b> untuk menghitung satu piksel hasil:</p>
+<table class="lebar">
+  <tr><th style="width:24%">Jenis</th><th>Cara kerja</th><th style="width:36%">Contoh di program</th></tr>
+  <tr><td><b>Operasi titik</b><br><span class="kecil-abu">materi 02</span></td><td>Hasil hanya bergantung pada
+    <b>satu</b> piksel itu sendiri: <code>s = T(r)</code></td><td>grayscale, threshold, YIQ, HSI, jarak warna</td></tr>
+  <tr><td><b>Operasi tetangga</b><br><span class="kecil-abu">materi 03, 06, 09</span></td><td>Hasil bergantung pada
+    piksel <b>dan sekitarnya</b> (jendela 3&times;3, 5&times;5, &hellip;) yang <b>digeser</b> ke seluruh gambar</td>
+    <td>rata-rata/std lokal, median, erosi, dilasi, top-hat</td></tr>
+  <tr><td><b>Operasi region</b><br><span class="kecil-abu">materi 08, 09</span></td><td>Hasil dihitung dari
+    <b>satu region utuh</b></td><td>luas, momen, elips, chain code, signature</td></tr>
+  <tr><td><b>Operasi global</b><br><span class="kecil-abu">materi 02, 08</span></td><td>Hasil dihitung dari
+    <b>seluruh gambar</b></td><td>histogram, Otsu, median warna latar</td></tr>
+</table>

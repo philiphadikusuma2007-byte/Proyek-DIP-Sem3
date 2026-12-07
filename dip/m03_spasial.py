@@ -21,7 +21,7 @@
 #       setiap baris dibagi blok N piksel, dihitung min kumulatif dari kiri
 #       dan dari kanan di tiap blok, lalu min jendela = min(kanan[i], kiri[i+N-1]).
 #
-# File ini TIDAK meng-import library apa pun (hanya modul dip sendiri).
+# File ini hanya meng-import modul dip sendiri (dip.dasar).
 # =============================================================================
 from dip.dasar import akar, transpos
 
@@ -111,13 +111,18 @@ def rata_kotak(data, lebar, tinggi, k):
     return [s / n for s in jumlah_kotak(data, lebar, tinggi, k)]
 
 
-def std_lokal(data, lebar, tinggi, k):
-    # simpangan baku di jendela k x k, dari dua lowpass rata-rata:
-    #   std = sqrt( mean(f^2) - mean(f)^2 )
-    # kecil = permukaan HALUS (obat), besar = permukaan KASAR (foil bertekstur)
+def rata_dan_std_lokal(data, lebar, tinggi, k):
+    # rata-rata DAN simpangan baku di jendela k x k, dari dua lowpass rata-rata:
+    #   mean = (1/k^2) sum f,   std = sqrt( mean(f^2) - mean(f)^2 )
+    # std kecil = permukaan HALUS (obat), besar = permukaan KASAR (foil bertekstur)
     m = rata_kotak(data, lebar, tinggi, k)
     m2 = rata_kotak([v * v for v in data], lebar, tinggi, k)
-    return [akar(b - a * a) for a, b in zip(m, m2)]
+    return m, [akar(b - a * a) for a, b in zip(m, m2)]
+
+
+def std_lokal(data, lebar, tinggi, k):
+    # simpangan baku lokal saja (lihat rata_dan_std_lokal)
+    return rata_dan_std_lokal(data, lebar, tinggi, k)[1]
 
 
 # ----------------------------------------------------------------------------

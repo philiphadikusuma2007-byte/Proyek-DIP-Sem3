@@ -12,7 +12,7 @@
 # Semua operasi titik dikerjakan lewat LUT (look-up table): tabel 256 nilai
 # T(0), T(1), ..., T(255) dihitung sekali, lalu setiap piksel r diganti lut[r].
 #
-# File ini TIDAK meng-import library apa pun.
+# File ini hanya meng-import modul dip sendiri (math hanya di dip/dasar.py).
 # =============================================================================
 from dip.dasar import akar
 

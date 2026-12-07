@@ -1,0 +1,223 @@
+<h1 class="bab" id="bab5"><span class="nomor">BAB 5</span>Tahap B: Membuat Peta Kandidat Obat (Langkah 5&ndash;10)</h1>
+
+<p class="lead">Sekarang program hanya melihat potongan blister. Tujuan bab ini: membuat <b>mask kandidat</b>,
+yaitu gambar hitam-putih yang <b>putih di tempat yang kemungkinan besar obat</b>. Idenya meniru mata kita:
+obat itu <b>halus</b> (foil kasar), dan obat itu <b>lebih terang</b> atau <b>beda warna</b> dibanding foil di sekitarnya.</p>
+
+<!-- ======================= LANGKAH 5 ======================= -->
+<h2 class="langkah lanjut" id="l5">Langkah 5 &middot; Restorasi Citra: Median / Lowpass <span class="materi">Materi 06 + 03</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Periksa dulu apakah foto <b>berbintik</b> (salt &amp; pepper) atau <b>berbutir</b> (noise). Filter hanya dijalankan
+    <b>bila perlu</b>.</div>
+  <div>Masukan</div><div>Potongan blister R, G, B</div>
+  <div>Keluaran</div><div>R, G, B yang sama (bila bersih) atau sudah difilter</div>
+  <div>Fungsi</div><div><code>dip.m06_restorasi.cek_salt_pepper()</code>, <code>estimasi_noise()</code>, <code>dip.m03_spasial.median3()</code>, <code>konvolusi3()</code></div>
+</div>
+<h3>Kenapa perlu, dan kenapa &ldquo;hanya bila perlu&rdquo;?</h3>
+<p>Materi 06 memodelkan foto yang rusak sebagai <code>g = f + &eta;</code> (foto asli ditambah gangguan). Dua gangguan yang umum:</p>
+<ul>
+  <li><b>Salt &amp; pepper</b> (impulse): titik-titik putih/hitam acak, misalnya dari sensor rusak atau kompresi jelek.
+    Titik ini bisa dikira obat kecil atau mengganggu tekstur.</li>
+  <li><b>Noise aditif</b> (seperti Gaussian): seluruh gambar &ldquo;berpasir&rdquo;, terutama foto di tempat gelap.</li>
+</ul>
+<p>Tetapi setiap filter juga <b>mengaburkan tepi</b> obat. Kalau foto sudah bersih, memfilter justru merugikan. Karena itu
+program <b>mengukur dulu</b>:</p>
+<div class="kotak rumus"><span class="kepala">Aturan</span>
+<span class="r">impulse = piksel ekstrem (&le; 10 atau &ge; 245) DAN beda &gt; 60 dari median 3x3 tetangganya</span>
+<span class="r">bila impulse &gt; 1% piksel        &rarr; median 3x3 pada R, G, B</span>
+<span class="r">noise = rata |f - rata N4| di 25% blok 8x8 yang paling datar</span>
+<span class="r">bila noise &gt; 6                  &rarr; lowpass (1/32)[1 3 1; 3 16 3; 1 3 1]</span></div>
+<p>Foto contoh: impulse = <b>[[n:L5_salt]]%</b> dan noise = <b>[[n:L5_noise]]</b>. Keduanya di bawah batas, jadi
+<b>tidak ada filter</b> yang dijalankan. Hampir semua foto HP modern bersih, sehingga langkah ini biasanya hanya memeriksa.</p>
+
+<h3>Median filter: cara kerja</h3>
+<p>Ambil 9 nilai di jendela 3&times;3, <b>urutkan</b>, ambil yang ke-5 (nilai tengah). Titik ekstrem yang sendirian
+akan berada di ujung urutan sehingga tidak pernah terpilih.</p>
+<div class="kotak contoh"><span class="kepala">Contoh</span>
+Jendela foil: <code>150 152 149 / 151 <b>255</b> 148 / 153 150 152</code> (titik tengah 255 = bintik putih).<br>
+Diurutkan: 148 149 150 150 <b>151</b> 152 152 153 255 &rarr; median = <b>151</b>. Bintik hilang, nilai kembali seperti foil.<br>
+Bandingkan dengan rata-rata: (150+152+149+151+255+148+153+150+152)/9 = 162.2 &rarr; bintik hanya &ldquo;dilunturkan&rdquo; ke tetangga.</div>
+[[gambar:L05_median.jpg|Demonstrasi: (a) bagian foto asli, (b) diberi bintik salt &amp; pepper 6% secara sengaja (program
+mendeteksi [[n:L5_demo_salt]]% impulse, di atas batas 1%), (c) setelah median 3&times;3: bintik hilang dan tepi obat tetap tajam.]]
+[[fungsi:dip.m06_restorasi.cek_salt_pepper]]
+[[fungsi:dip.m06_restorasi.estimasi_noise]]
+<ul class="penjelas-kode">
+  <li><code>estimasi_noise</code> mengukur noise hanya di <b>blok yang datar</b> (25% blok dengan residu terkecil). Tepi obat dan
+    tekstur foil punya residu besar dan tidak boleh dianggap noise.</li>
+  <li><code>r = abu[p] - rata 4 tetangga</code> disebut <b>residu</b>: di daerah datar tanpa noise nilainya hampir 0.</li>
+</ul>
+<div class="kotak kapan"><span class="kepala">Kapan dipakai?</span>
+<b>Median</b> untuk bintik salt &amp; pepper (filter rata-rata tidak cocok untuk ini). <b>Lowpass/rata-rata</b> untuk
+noise halus merata. Keduanya <b>jangan</b> dipakai bila tidak ada noise, karena tepi ikut kabur.</div>
+
+<!-- ======================= LANGKAH 6 ======================= -->
+<h2 class="langkah" id="l6">Langkah 6 &middot; Grayscale (Luminance Y) &amp; Histogram <span class="materi">Materi 05 + 02</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Potongan diubah ke grayscale Y, kroma c1/c2, dan saturasi S (HSI). ROI dihitung ulang di potongan, lalu histogram Y di dalam blister dibuat.</div>
+  <div>Keluaran</div><div><code>Y, c1, c2, S</code>, mask <code>roi</code> potongan, rata-rata Y = [[n:L6_mu]], simpangan baku = [[n:L6_sd]]</div>
+  <div>Fungsi</div><div><code>deteksi.kroma_yiq()</code>, <code>dip.m05_warna.rgb_ke_hsi()</code>, <code>dip.m02_enhancement.histogram()</code>, <code>rata_dan_std()</code></div>
+</div>
+<p>Grayscale Y dan kroma c1, c2 sudah dibahas di Bab 2 dan langkah 2. Di sini dihitung juga <b>saturasi S</b> dari
+model warna <b>HSI</b> (Hue, Saturation, Intensity; materi 05). S menjawab &ldquo;seberapa <b>pekat</b> warnanya?&rdquo;:</p>
+<div class="kotak rumus"><span class="kepala">Rumus saturasi (HSI)</span>
+<span class="r">S = 1 - 3 &middot; min(R, G, B) / (R + G + B)</span>
+Abu-abu/putih/hitam (R = G = B) &rarr; S = 0. Merah murni (255, 0, 0) &rarr; S = 1.
+Contoh: foil (190, 190, 196) &rarr; S = 1 &minus; 3&middot;190/576 = <b>0.01</b>; kapsul merah (190, 32, 46) &rarr; S = 1 &minus; 3&middot;32/268 = <b>0.64</b>.</div>
+<p><b>Histogram</b> = tabel &ldquo;berapa banyak piksel untuk setiap nilai 0..255&rdquo;. Histogram dihitung <b>hanya di
+dalam ROI</b> (parameter <code>mask</code>), sehingga meja tidak ikut.</p>
+[[gambar:L06_gray.jpg|Potongan berwarna, grayscale Y, dan histogram Y di dalam blister (garis merah = rata-rata [[n:L6_mu]]).
+Ada dua bukit: bukit tengah = foil, bukit kanan (&asymp; 185) = obat putih. Tetapi kedua bukit menempel, dan posisinya
+berubah di setiap foto (lampu terang/redup).]]
+<div class="kotak awas"><span class="kepala">Kenapa tidak langsung threshold histogram ini?</span>
+Bisa saja dicoba Otsu pada histogram Y. Masalahnya: (1) pantulan foil bisa seterang obat, (2) foto yang lampunya tidak rata
+membuat foil di satu sisi lebih terang dari obat di sisi lain, (3) obat berwarna (merah) justru lebih gelap dari foil.
+Karena itu langkah 7&ndash;9 membandingkan obat dengan <b>foil di sekitarnya</b>, bukan dengan satu angka untuk seluruh foto.</div>
+[[fungsi:dip.m02_enhancement.histogram]]
+[[fungsi:dip.m02_enhancement.rata_dan_std]]
+
+<!-- ======================= LANGKAH 7 ======================= -->
+<h2 class="langkah" id="l7">Langkah 7 &middot; Simpangan Baku Lokal (Analisis Tekstur) <span class="materi">Materi 03 + 08 + 09</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Mengukur <b>kekasaran</b> setiap titik: seberapa naik-turun nilai piksel di jendela 5&times;5 sekitarnya. Foil = kasar, obat = halus.</div>
+  <div>Keluaran</div><div>Peta std lokal; T halus/kasar (Otsu) = [[n:L7_tsd]]; <b>contoh warna foil</b>: Yf = [[n:L7_yf]], kroma ([[n:L7_c1f]], [[n:L7_c2f]]); <b>area foil</b> = [[n:L7_foil]]% potongan</div>
+  <div>Fungsi</div><div><code>dip.m03_spasial.rata_dan_std_lokal()</code> (dua filter rata-rata), <code>otsu()</code>, <code>opening()</code></div>
+</div>
+<h3>Kenapa perlu?</h3>
+<p>Coba raba blister: foil terasa bergerigi (pola timbul belah ketupat, kerutan, tepi kantong), sedangkan permukaan tablet
+<b>licin</b>. Di foto, &ldquo;bergerigi&rdquo; berarti nilai piksel <b>naik-turun cepat</b>; &ldquo;licin&rdquo; berarti
+nilai piksel hampir sama. Ukuran naik-turun yang paling sederhana adalah <b>simpangan baku</b> (standard deviation).</p>
+<div class="kotak rumus"><span class="kepala">Rumus</span>
+<span class="r">mean = (1/25) &Sigma; f              (rata-rata di jendela 5x5)</span>
+<span class="r">std  = &radic;( mean(f&sup2;) - mean(f)&sup2; )   (simpangan baku di jendela 5x5)</span>
+Trik: rumus kedua hanya butuh <b>dua filter rata-rata</b> (lowpass 1/25 dari materi 03): satu pada f, satu pada f&sup2;.</div>
+<div class="kotak contoh"><span class="kepala">Contoh angka asli dari foto (nilai Y di jendela 5&times;5)</span>
+<div class="patch-wadah">[[h:patch_obat]][[h:patch_foil]]</div>
+Di tengah obat nilainya hampir sama semua (183&ndash;189), std hanya <b>1.6</b>. Di foil nilainya melompat dari 103 sampai 224,
+std <b>28.5</b>, hampir 18 kali lebih besar. Batas Otsu untuk foto ini T = [[n:L7_tsd]]: obat jelas di bawah, foil di atas.</div>
+[[gambar:L07_tekstur.jpg|(a) Grayscale. (b) Peta std lokal: gelap = halus, terang = kasar. Obat tampak sebagai lingkaran gelap
+di tengah foil yang terang. (c) Piksel kasar (std &gt; T) = <b>contoh foil</b>. (d) Area foil (biru muda) = [[n:L7_foil]]% potongan.]]
+
+<h3>Dua hasil penting dari langkah ini</h3>
+<p><b>1. Contoh warna foil.</b> Piksel kasar <b>pasti foil</b>. Median Y dan kroma piksel-piksel itu menjadi &ldquo;wajah
+foil&rdquo; di foto ini: <b>Yf = [[n:L7_yf]]</b>, kroma (c1f, c2f) = ([[n:L7_c1f]], [[n:L7_c2f]]). Langkah 8, 9, dan 11
+membandingkan obat dengan angka ini, jadi program <b>menyesuaikan diri</b> dengan foto gelap atau terang secara otomatis.</p>
+<p><b>2. Persentase area foil.</b> Blister asli <b>selalu</b> punya banyak foil. Untuk mengukurnya dipakai tekstur
+<b>relatif</b>:</p>
+<div class="kotak rumus"><span class="kepala">Area foil</span>
+<span class="r">foil = opening 9x9 [ std / (mean + 10) &gt; 0.03   AND   S &le; 0.3 ]</span>
+Dibagi kecerahan supaya foil di foto <b>gelap</b> (std kecil karena cahaya sedikit) tetap terhitung kasar.
+Opening 9&times;9 membuang <b>garis tipis</b> (tepi benda halus juga punya std tinggi, tetapi hanya berupa garis).</div>
+[[gambar:L07_foil_banding.jpg|Area foil (biru muda) di tiga foto: blister [[n:F_utama]]%, stopkontak [[n:F_stop]]%, domino
+[[n:F_domino]]%. Plastik stopkontak licin dan domino berwarna, jadi hampir tidak ada &ldquo;foil&rdquo;. Angka ini dipakai
+di langkah 13: <b>kurang dari 10% berarti bukan blister</b>.]]
+
+<h3>Kode program</h3>
+[[fungsi:dip.m03_spasial.rata_dan_std_lokal]]
+[[fungsi:dip.m03_spasial._jumlah_baris]]
+<ul class="penjelas-kode">
+  <li><b>Jumlah berjalan</b>: menghitung jumlah 5 nilai untuk setiap posisi tidak perlu menjumlah ulang 5 angka. Saat jendela
+    bergeser satu piksel, cukup <b>tambah nilai yang masuk, kurangi nilai yang keluar</b>. Hasilnya sama persis, tetapi jauh lebih cepat.</li>
+  <li>Jendela 5&times;5 dipisah menjadi 5 mendatar lalu 5 menurun (<code>jumlah_kotak</code> memakai <code>transpos</code>). Ini disebut
+    filter <b>separable</b>.</li>
+  <li>Pinggir gambar diperlebar dengan mengulang nilai pinggir (<code>[b[0]] * r</code>), persis aturan di slide materi 03.</li>
+</ul>
+[[potong:deteksi.py|mu, sd = rata_dan_std_lokal(c.Y, w, h, JENDELA_STD)|19]]
+<div class="kotak kapan"><span class="kepala">Kapan std lokal dipakai?</span>
+Untuk membedakan permukaan <b>halus vs kasar</b> walaupun warnanya sama: kain vs kulit, rumput vs jalan aspal, tulisan vs
+kertas kosong, foil vs tablet. Ukuran jendela harus lebih besar dari &ldquo;butiran&rdquo; tekstur, tetapi lebih kecil dari objek.</div>
+
+<!-- ======================= LANGKAH 8 ======================= -->
+<h2 class="langkah" id="l8">Langkah 8 &middot; Top-Hat Transform (Morfologi Graylevel) <span class="materi">Materi 09 + 03</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Untuk setiap titik, hitung <b>seberapa terang dia di atas foil di sekitarnya</b>. Hasil besar = benda terang
+    yang lebih kecil dari jendela (obat putih).</div>
+  <div>Keluaran</div><div>Peta top-hat + threshold T1 = [[n:L8_T]] gray level (Otsu, minimal 12)</div>
+  <div>Fungsi</div><div><code>dip.m09_representasi.top_hat()</code> &rarr; <code>opening_abu()</code> &rarr; <code>filter_minimum()</code>, <code>filter_maksimum()</code></div>
+</div>
+<h3>Kenapa perlu?</h3>
+<p>Lampu jarang rata: satu sisi blister lebih terang dari sisi lain. Obat di sisi gelap bisa <b>lebih gelap dari foil di
+sisi terang</b>, sehingga satu threshold untuk seluruh foto gagal. Solusinya: bandingkan setiap titik dengan foil <b>di
+dekatnya saja</b>. Untuk itu kita perlu &ldquo;foto foil tanpa obat&rdquo;, dan <b>opening graylevel</b> bisa membuatnya.</p>
+<div class="kotak ide"><span class="kepala">Analogi</span>
+Bayangkan profil kecerahan satu baris foto sebagai <b>pegunungan</b>: obat = bukit tinggi yang sempit, foil = dataran.
+Opening graylevel seperti <b>mendorong balok selebar k dari bawah</b> sepanjang pegunungan: balok tidak bisa masuk ke bukit yang
+lebih sempit dari k, jadi bukit itu &ldquo;terpotong&rdquo; dan tersisa dataran. <b>Top-hat = asli &minus; hasil opening</b>
+= hanya bukit-bukit sempit itu (obat).</div>
+<div class="kotak rumus"><span class="kepala">Rumus</span>
+<span class="r">opening(f) = maks_kxk( min_kxk(f) )        filter minimum lalu filter maksimum</span>
+<span class="r">top-hat    = f - opening(f)</span>
+<span class="r">k = 0.25 &middot; &radic;(luas ROI), dijepit 15 .. sisi/3, ganjil   &rarr; foto contoh k = [[n:L8_k]]</span>
+<span class="r">sebelumnya: piksel &lt; 0.85 &middot; Yf dinaikkan ke 0.85 &middot; Yf = [[n:L8_batas]];  di luar blister = 255</span></div>
+<ul>
+  <li><b>Filter minimum</b> k&times;k (erosi graylevel): setiap titik diganti nilai <b>terkecil</b> di jendela. Bukit sempit hilang, tetapi dataran ikut turun.</li>
+  <li><b>Filter maksimum</b> k&times;k (dilasi graylevel): nilai <b>terbesar</b> di jendela. Dataran naik kembali ke tinggi semula, bukit tetap hilang.</li>
+  <li><b>k harus lebih besar dari obat</b>, supaya obat &ldquo;tidak muat&rdquo; dan terhapus. Program menghitung k dari luas blister.</li>
+  <li><b>Kenapa piksel gelap dinaikkan?</b> Tulisan hitam, bayangan, dan kantong kosong yang gelap akan menarik &ldquo;dataran&rdquo; ke
+    bawah, sehingga foil di sekitarnya tampak terang (palsu). Dengan dinaikkan ke 0.85&middot;Yf, dataran tidak bisa lebih rendah dari foil biasa.</li>
+</ul>
+[[gambar:L08_baris.jpg|Garis kuning = baris y = [[n:L8_y]] yang profilnya digambar di bawah.]]
+[[gambar:L08_profil.png|Profil baris tersebut. Biru = nilai f (masukan top-hat); oranye = hasil opening (perkiraan foil);
+hijau = top-hat (selisih). Merah putus-putus = opening + T: hanya bagian biru di <b>atas</b> garis merah yang lolos. Lima
+&ldquo;bukit&rdquo; datar lebar = lima obat; duri-duri sempit = pantulan foil yang juga terang tetapi kasar (dibuang di langkah 10
+oleh syarat <b>halus</b>).]]
+[[gambar:L08_tophat.jpg|(a) Masukan f (piksel gelap sudah dinaikkan, luar blister = putih). (b) Opening [[n:L8_k]]&times;[[n:L8_k]] = perkiraan foil
+tanpa obat. (c) Top-hat = a &minus; b (terang = jauh di atas foil). (d) Top-hat &gt; T1 = [[n:L8_T]].]]
+[[fungsi:dip.m09_representasi.top_hat]]
+[[fungsi:dip.m09_representasi.opening_abu]]
+[[potong:deteksi.py|batas = BATAS_FOIL * Yf|6]]
+<div class="kotak kapan"><span class="kepala">Kapan top-hat dipakai?</span>
+Untuk menemukan <b>benda terang kecil di atas latar yang terangnya tidak rata</b>: sel di foto mikroskop, butir beras,
+tulisan pada kertas yang tersinari miring, bintang di foto langit. Versi kebalikannya (<b>black top-hat</b> = closing &minus; f)
+untuk benda <b>gelap</b> kecil. Syarat: ukuran SE harus lebih besar dari benda yang dicari.</div>
+
+<!-- ======================= LANGKAH 9 ======================= -->
+<h2 class="langkah" id="l9">Langkah 9 &middot; Jarak Kroma ke Foil (Euclidean Distance Warna) <span class="materi">Materi 05</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Untuk setiap titik, hitung seberapa <b>beda warnanya</b> dari warna foil. Ini untuk obat berwarna yang tidak lebih terang dari foil.</div>
+  <div>Keluaran</div><div>Peta jarak kroma dK + threshold T2 (Otsu, minimal 8)</div>
+  <div>Fungsi</div><div>dihitung langsung di <code>deteksi.tahap_b_peta()</code></div>
+</div>
+<p>Kita sudah melihat di Bab 2: kapsul merah (190, 32, 46) punya Y = 81, jauh lebih gelap dari foil (Yf &asymp; 133). Top-hat
+tidak akan pernah menemukannya. Tetapi <b>warnanya</b> jelas beda. Jarak Euclid di bidang kroma (c1, c2) mengukur hal itu:</p>
+<div class="kotak rumus"><span class="kepala">Rumus</span>
+<span class="r">dK = &radic;( (c1 - c1f)&sup2; + (c2 - c2f)&sup2; )      (c1f, c2f = kroma foil dari langkah 7)</span></div>
+<div class="kotak contoh"><span class="kepala">Contoh angka (foto kapsul merah-putih)</span>
+Kroma foil foto ini: ([[n:L9_c1f]], [[n:L9_c2f]]). Satu piksel merah gelap di kapsul: RGB [[n:L9_prgb]], kroma ([[n:L9_pc1]], [[n:L9_pc2]]).<br>
+dK = &radic;( ([[n:L9_pc1]] &minus; ([[n:L9_c1f]]))&sup2; + ([[n:L9_pc2]] &minus; [[n:L9_c2f]])&sup2; ) = <b>[[n:L9_pdk]]</b>, jauh di atas T2 = [[n:L9_T]].
+Padahal piksel ini sangat gelap (Y &asymp; 26). Itulah gunanya kroma ternormalisasi.</div>
+[[gambar:L09_kroma.jpg|(a) Foto kapsul merah-putih. (b) Peta dK: bagian merah menyala terang. (c) dK &gt; T2 = [[n:L9_T]] dan cukup terang:
+hanya belahan merah yang terpilih. Belahan putih dicari oleh top-hat, lalu kedua belahan disatukan di langkah 12.|96]]
+[[gambar:L09_kroma_putih.jpg|Pada foto obat <b>putih</b>, peta dK hampir gelap seluruhnya: obat putih dan foil sama-sama tidak berwarna.
+Jadi untuk obat putih, langkah 9 tidak membantu; yang bekerja adalah langkah 8. Kedua langkah saling melengkapi.|90]]
+[[potong:deteksi.py|dc = [((a - c1f) ** 2|3]]
+<div class="kotak kapan"><span class="kepala">Kapan jarak warna dipakai?</span>
+Saat objek dikenali dari <b>warnanya</b>: memisahkan buah matang/mentah, mendeteksi rambu lalu lintas, chroma key (layar hijau).
+Jarak di bidang kroma (bukan RGB) dipakai bila terang-gelap tidak boleh ikut berpengaruh.</div>
+
+<!-- ======================= LANGKAH 10 ======================= -->
+<h2 class="langkah" id="l10">Langkah 10 &middot; Thresholding, Operasi Logika &amp; Opening <span class="materi">Materi 02 + 09</span></h2>
+<div class="kartu">
+  <div>Singkatnya</div><div>Semua petunjuk digabung dengan AND/OR menjadi <b>mask kandidat obat</b>, lalu dirapikan.</div>
+  <div>Keluaran</div><div>Mask kandidat (1 = mungkin obat)</div>
+  <div>Fungsi</div><div><code>deteksi.tahap_b_peta()</code> (bagian akhir), <code>opening()</code>, <code>isi_lubang()</code></div>
+</div>
+<div class="kotak rumus"><span class="kepala">Aturan gabungan</span>
+<span class="r">kandidat = ROI  AND  halus  AND  ( top-hat &gt; T1   OR   ( dK &gt; T2  AND  Y cukup terang ) )</span>
+<span class="r">Y cukup terang = Y &gt; 0.6&middot;Yf   ATAU  (S &gt; 0.35 DAN Y &gt; 0.25&middot;Yf)</span>
+<span class="r">lalu: opening 3x3 (buang bintik)  &rarr;  isi lubang (huruf timbul di obat)</span></div>
+<p>Arti setiap bagian dalam bahasa sehari-hari:</p>
+<ul>
+  <li><b>ROI</b>: harus di dalam blister (langkah 3/6).</li>
+  <li><b>halus</b>: tidak boleh kasar seperti foil (langkah 7). Ini yang membuang pantulan foil, walaupun pantulan itu sangat terang.</li>
+  <li><b>top-hat &gt; T1</b>: lebih terang dari foil di sekitarnya (langkah 8) &rarr; obat putih/krem.</li>
+  <li><b>dK &gt; T2</b>: warnanya beda dari foil (langkah 9) &rarr; obat berwarna. Tetapi bayangan sangat gelap kadang punya kroma acak,
+    jadi piksel berwarna harus <b>cukup terang</b>, kecuali warnanya sangat pekat (S &gt; 0.35, misalnya merah tua kapsul).</li>
+  <li><b>isi lubang</b>: logo/huruf timbul pada tablet sering menjadi lubang kecil di mask; ditutup supaya satu obat = satu region utuh.</li>
+</ul>
+[[gambar:L10_kandidat.jpg|(a) ROI. (b) Halus. (c) Lebih terang dari foil (top-hat). (d) Beda warna. (e) b AND (c OR d).
+(f) Setelah opening 3&times;3 dan isi lubang: <b>mask kandidat</b>. Sepuluh gumpalan putih = calon obat. Bintik-bintik sisa
+pantulan sudah hilang.]]
+[[potong:deteksi.py|kand = []|13]]
+<div class="kotak awas"><span class="kepala">Perhatian</span>
+Mask kandidat <b>belum tentu benar</b>. Di foto yang sulit, satu gumpalan bisa berisi obat + pantulan, atau kantong kosong
+yang terang ikut lolos. Karena itu setiap gumpalan masih diperiksa satu per satu di langkah 11.</div>

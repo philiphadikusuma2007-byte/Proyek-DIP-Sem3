@@ -1,5 +1,10 @@
-# nama_file | jumlah obat yang TERLIHAT di foto (dihitung manual)
+# KUNCI JAWABAN untuk uji.py
+# Format: nama_file | jumlah obat yang TERLIHAT di foto (dihitung manual oleh manusia)
 # Obat yang tertutup jari / benda lain tidak dihitung (tidak terlihat).
+# uji.py membandingkan hasil program dengan angka di sini. Setiap foto BARU di
+# folder gambar/ harus ditambahkan di sini, kalau tidak, foto itu tidak dinilai.
+
+# --- foto blister asli ---
 IMG_20261109_080312.jpg|6
 IMG_20261109_080320.jpg|5
 IMG_20261109_080332.jpg|0
@@ -19,5 +24,15 @@ WhatsApp Image 2026-11-22 at 3.58.32 PM (3).jpeg|5
 WhatsApp Image 2026-11-22 at 5.32.38 PM.jpeg|5
 WhatsApp Image 2026-11-22 at 5.32.39 PM.jpeg|2
 
+# --- foto blister di meja mengkilap (pantulan lampu) ---
 WhatsApp Image 2026-11-09 at 11.14.53 PM.jpeg|2
 WhatsApp Image 2026-11-09 at 11.14.53 PM (1).jpeg|1
+
+# --- foto blister tambahan (Gabriel) ---
+Coba2.jpeg|1
+CobaNew.jpeg|1
+
+# --- BUKAN blister obat: hasil harus 0 ---
+DataSalah.jpg|0
+Gagal1.jpg|0
+gagal2.png|0

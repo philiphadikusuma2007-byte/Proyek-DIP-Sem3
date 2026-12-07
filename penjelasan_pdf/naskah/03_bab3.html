@@ -1,0 +1,138 @@
+<h1 class="bab" id="bab3"><span class="nomor">BAB 3</span>Gambar Besar: Struktur Seluruh Program</h1>
+
+<p class="lead">Bab ini adalah <b>peta</b> seluruh program. Kalau nanti bingung di tengah bab lain, kembali
+ke sini untuk melihat posisi langkah itu di alur besar.</p>
+
+<h2 id="b3-1">3.1 Isi folder proyek: siapa mengerjakan apa</h2>
+<div class="modul">
+  <div class="lib"><b>main.py</b><br>Pintu masuk. Tanpa argumen membuka jendela GUI; dengan nama file mencetak hasil di terminal.</div>
+  <div class="lib"><b>masukan.py</b><br>Membuka file JPG/PNG dengan <b>Pillow</b> lalu menyerahkan angka mentah R,G,B. (library: hanya input)</div>
+  <div class="lib"><b>tampilan.py</b><br>Jendela GUI: tombol, gambar per langkah, histogram. <b>tkinter + matplotlib</b> (library: hanya tampilan)</div>
+  <div class="inti"><b>deteksi.py</b><br><b>Otak program.</b> Menjalankan 15 langkah dan semua aturan keputusan. Python murni.</div>
+  <div class="inti"><b>dip/</b><br>&ldquo;Kotak perkakas&rdquo; rumus DIP, <b>satu file per materi kuliah</b>. Python murni (+ math).</div>
+  <div><b>uji.py</b><br>Menjalankan program pada semua foto di <code>gambar/</code> lalu membandingkan dengan kunci jawaban.</div>
+  <div><b>gambar/</b><br>Foto uji + <code>jawaban.txt</code> (kunci = jumlah obat yang benar, dihitung manusia).</div>
+  <div><b>uji_negatif/, uji_bentuk/</b><br>Foto sintetis: benda bukan obat (harus 0) dan obat berbagai bentuk.</div>
+  <div><b>PENJELASAN.md</b><br>Catatan teknis untuk tim dan Claude: aturan, parameter, riwayat perubahan.</div>
+</div>
+<p>Isi folder <code>dip/</code> (nama file = nomor materi dosen):</p>
+<table class="lebar">
+  <tr><th style="width:24%">File</th><th style="width:22%">Materi</th><th>Isi (fungsi yang dipakai program)</th></tr>
+  <tr><td><code>dip/dasar.py</code></td><td>01 Introduction</td><td>sampling, cropping, median sebuah daftar, pembungkus <code>math</code> (akar, atan2, acos)</td></tr>
+  <tr><td><code>dip/m02_enhancement.py</code></td><td>02 Image Enhancement</td><td>histogram, rata-rata &amp; std dari histogram, skala ke 0..255, LUT</td></tr>
+  <tr><td><code>dip/m03_spasial.py</code></td><td>03 Spatial Filtering</td><td>konvolusi 3&times;3, lowpass, rata &amp; std lokal, median 3&times;3, filter minimum/maksimum</td></tr>
+  <tr><td><code>dip/m05_warna.py</code></td><td>05 Color</td><td>grayscale Y, RGB&rarr;HSI, jarak warna Euclid, median warna</td></tr>
+  <tr><td><code>dip/m06_restorasi.py</code></td><td>06 Restoration</td><td>deteksi salt &amp; pepper, perkiraan noise</td></tr>
+  <tr><td><code>dip/m08_segmentasi.py</code></td><td>08 Segmentation</td><td>Otsu, pelabelan region (N4/N8), region growing</td></tr>
+  <tr><td><code>dip/m09_representasi.py</code></td><td>09 Representation</td><td>erosi, dilasi, opening, closing, isi lubang, top-hat, chain code, momen, convex hull, signature</td></tr>
+</table>
+<p>Materi <b>04 (Frequency Domain / DFT)</b> dan <b>07 (Compression)</b> tidak punya file di <code>dip/</code> karena
+tidak dibutuhkan untuk menghitung obat. Alasannya dibahas di Bab 9.</p>
+
+<h2 id="b3-2">3.2 Siapa memanggil siapa</h2>
+<div class="alur">
+  <div class="tahap c"><div class="tj">1. main.py &rarr; analisis(path)</div>
+    <div class="baris-langkah">
+      <div class="lk"><b>masukan.baca_gambar(path)</b><i>Pillow membuka file &rarr; (lebar, tinggi, bytes RGB)</i></div>
+      <div class="lk"><b>deteksi.analisis_data(...)</b><i>15 langkah pengolahan citra &rarr; dict hasil</i></div>
+      <div class="lk"><b>tampilan.py</b><i>menampilkan hasil + gambar tiap langkah di GUI</i></div>
+    </div></div>
+  <div class="panah">&darr;</div>
+  <div class="tahap a"><div class="tj">2. deteksi.analisis_data &rarr; empat bagian besar</div>
+    <div class="baris-langkah">
+      <div class="lk"><b>tahap_a()</b><i>langkah 1&ndash;4: cari letak blister di foto kecil</i></div>
+      <div class="lk"><b>tahap_b_awal()</b><i>langkah 4&ndash;6: potong, cek noise, grayscale</i></div>
+      <div class="lk"><b>tahap_b_peta()</b><i>langkah 7&ndash;10: peta tekstur, terang, warna &rarr; kandidat</i></div>
+      <div class="lk"><b>(di analisis_data)</b><i>langkah 11&ndash;15: nilai region, kapsul, ukuran, bentuk, hasil</i></div>
+    </div></div>
+  <div class="panah">&darr;</div>
+  <div class="tahap b"><div class="tj">3. Setiap langkah memanggil rumus dari dip/</div>
+    <div class="baris-langkah">
+      <div class="lk"><b>dip.dasar</b><i>sampling_kotak</i></div>
+      <div class="lk"><b>dip.m05_warna</b><i>ke_abu, rgb_ke_hsi</i></div>
+      <div class="lk"><b>dip.m08_segmentasi</b><i>otsu, label_region</i></div>
+      <div class="lk"><b>dip.m03_spasial</b><i>rata_dan_std_lokal</i></div>
+      <div class="lk"><b>dip.m09_representasi</b><i>opening, top_hat, momen, chain_code</i></div>
+    </div></div>
+</div>
+[[fungsi:main.analisis]]
+
+<h2 id="b3-3">3.3 Alur 15 langkah dalam dua tahap</h2>
+<p>Program bekerja seperti orang yang mencari sesuatu di foto: <b>lihat sekilas dulu</b> (foto kecil, cepat) untuk
+menemukan blister, lalu <b>perbesar bagian blister saja</b> dan periksa dengan teliti.</p>
+<div class="alur">
+  <div class="tahap a"><div class="tj">TAHAP A: &ldquo;Di mana blisternya?&rdquo; &nbsp;(foto utuh diperkecil ke sisi 400 px)</div>
+    <div class="baris-langkah">
+      <div class="lk"><b>1 Sampling</b><i>foto diperkecil, rata-rata 4 titik per blok</i></div>
+      <div class="lk"><b>2 YIQ + Otsu</b><i>warna latar dari tepi foto, batas otomatis</i></div>
+      <div class="lk"><b>3 ROI blister</b><i>beda warna dari latar ATAU bertekstur foil, dirapikan morfologi</i></div>
+      <div class="lk"><b>4 Cropping</b><i>kotak blister dipotong dari foto ASLI</i></div>
+    </div>
+    <div class="kecil-abu" style="margin-top:1.5mm">Bila tidak ada area blister yang cukup besar (&ge; 3% foto) &rarr; berhenti, <b>sisa obat = 0</b>.</div>
+  </div>
+  <div class="panah">&darr;</div>
+  <div class="tahap b"><div class="tj">TAHAP B: &ldquo;Berapa obatnya?&rdquo; &nbsp;(potongan blister, skala setara foto 640 px)</div>
+    <div class="baris-langkah">
+      <div class="lk"><b>5 Restorasi</b><i>cek bintik &amp; noise, filter hanya bila perlu</i></div>
+      <div class="lk"><b>6 Grayscale</b><i>Y + histogram di dalam blister</i></div>
+      <div class="lk"><b>7 Tekstur</b><i>std lokal: foil kasar, obat halus; contoh warna foil</i></div>
+      <div class="lk"><b>8 Top-hat</b><i>seberapa terang dibanding foil di sekitarnya</i></div>
+      <div class="lk"><b>9 Jarak kroma</b><i>seberapa beda warnanya dari foil</i></div>
+    </div>
+    <div class="panah" style="margin:1mm 0">&darr;</div>
+    <div class="baris-langkah">
+      <div class="lk"><b>10 Kandidat</b><i>halus AND (lebih terang OR beda warna)</i></div>
+      <div class="lk"><b>11 Labeling + nilai</b><i>tiap region diukur &amp; dinilai; yang gagal dibelah</i></div>
+      <div class="lk"><b>12 Kapsul</b><i>dua belahan beda warna disatukan</i></div>
+      <div class="lk"><b>13 Ukuran + lubang + foil</b><i>ukuran wajar? benda berlubang? ada foil?</i></div>
+      <div class="lk"><b>14 Bentuk</b><i>chain code, hull, signature &rarr; nama bentuk</i></div>
+      <div class="lk"><b>15 Hasil</b><i>elips setara + jumlah</i></div>
+    </div>
+  </div>
+</div>
+[[gambar:b3_alur_15_langkah.jpg|Hasil nyata setiap langkah pada foto contoh, berurutan 1 sampai 15. Baris pertama
+= tahap A (cari blister), baris kedua dan ketiga = tahap B (hitung obat). Gambar-gambar inilah yang tampil di GUI
+ketika tombol langkah ditekan.]]
+
+<h2 id="b3-4">3.4 Data yang mengalir antar langkah</h2>
+<p>Setiap langkah menghasilkan sesuatu yang <b>dipakai langkah berikutnya</b>. Tabel ini menunjukkan
+&ldquo;estafet&rdquo; data tersebut:</p>
+<table class="lebar kecil">
+  <tr><th style="width:5%">#</th><th style="width:28%">Menghasilkan</th><th>Dipakai oleh</th></tr>
+  <tr><td>1</td><td>foto kecil <code>Ra, Ga, Ba</code>, faktor <code>fa</code></td><td>langkah 2&ndash;3; <code>fa</code> untuk mengubah kotak ke koordinat foto asli (4)</td></tr>
+  <tr><td>2</td><td><code>acuan</code> = warna latar + 2 threshold Otsu</td><td>langkah 3 dan 6 (ROI), langkah 11 (deteksi cincin berwarna latar)</td></tr>
+  <tr><td>3</td><td>mask ROI blister + kotak pembatas</td><td>langkah 4 (memotong)</td></tr>
+  <tr><td>4</td><td>potongan <code>R, G, B</code> berukuran <code>w &times; h</code></td><td>semua langkah tahap B</td></tr>
+  <tr><td>5</td><td><code>R, G, B</code> yang sudah bersih (bila perlu)</td><td>langkah 6</td></tr>
+  <tr><td>6</td><td><code>Y</code>, kroma <code>c1, c2</code>, saturasi <code>S</code>, ROI potongan</td><td>langkah 7&ndash;14</td></tr>
+  <tr><td>7</td><td>std lokal, contoh foil <code>Yf, c1f, c2f</code>, persen area foil</td><td>8 (lantai foil), 9 (warna foil), 10 (halus), 11 (Yf), 13 (cek foil)</td></tr>
+  <tr><td>8</td><td>peta top-hat + threshold</td><td>langkah 10</td></tr>
+  <tr><td>9</td><td>peta jarak kroma + threshold</td><td>langkah 10</td></tr>
+  <tr><td>10</td><td>mask kandidat obat</td><td>langkah 11</td></tr>
+  <tr><td>11</td><td>daftar region <b>diterima</b> dan <b>ditolak</b> (+ alasan)</td><td>langkah 12, 13</td></tr>
+  <tr><td>12</td><td>daftar diterima (kapsul sudah utuh)</td><td>langkah 13</td></tr>
+  <tr><td>13</td><td>daftar obat final, atau 0 bila bukan blister</td><td>langkah 14, 15</td></tr>
+  <tr><td>14&ndash;15</td><td>bentuk, elips, jumlah</td><td>dict hasil &rarr; GUI / terminal / uji.py</td></tr>
+</table>
+
+<h2 id="b3-5">3.5 Isi hasil akhir (dict yang dikembalikan)</h2>
+<p><code>analisis_data()</code> mengembalikan <b>dict</b> Python. Yang paling penting:</p>
+<table class="lebar">
+  <tr><th style="width:22%">Kunci</th><th>Isi</th></tr>
+  <tr><td><code>"jumlah"</code></td><td>angka sisa obat, misalnya <code>10</code></td></tr>
+  <tr><td><code>"obat"</code></td><td>daftar obat: pusat <code>cx, cy</code>, sumbu elips <code>a, b</code>, <code>sudut</code>, <code>bentuk</code>, <code>luas</code>, <code>keliling</code>, &hellip;</td></tr>
+  <tr><td><code>"ditolak"</code></td><td>region yang ditolak: pusat, jari-jari, dan <code>alasan</code> (Bab 8)</td></tr>
+  <tr><td><code>"langkah"</code></td><td>15 langkah, masing-masing: judul, materi kuliah, teknik, rumus, penjelasan, gambar</td></tr>
+  <tr><td><code>"alasan_kosong"</code></td><td>bila hasil 0 karena bukan blister: kalimat alasannya</td></tr>
+  <tr><td><code>"foto", "kotak", "faktor"</code></td><td>potongan blister dan posisinya di foto asli (untuk menggambar hasil)</td></tr>
+</table>
+
+<h2 id="b3-6">3.6 Kenapa dua tahap dan dua ukuran?</h2>
+<ul>
+  <li><b>Kecepatan.</b> Python murni (tanpa numpy) memproses kira-kira beberapa ratus ribu piksel per detik untuk satu
+    rumus. Foto HP 12 juta piksel akan sangat lambat. Foto kecil 400 px cukup untuk <b>menemukan</b> blister.</li>
+  <li><b>Ketelitian.</b> Untuk <b>menghitung</b> obat butuh detail, jadi hanya kotak blister yang diambil lagi dari foto
+    <b>asli</b> dengan resolusi lebih tinggi (setara 640 px). Latar di luar blister tidak ikut diproses.</li>
+  <li><b>Hasil tidak bergantung ukuran foto.</b> Foto 1600 px dan 4000 px sama-sama dibawa ke skala kerja yang sama, sehingga
+    semua angka batas (misalnya &ldquo;luas minimal 100 piksel&rdquo;) tetap berlaku.</li>
+</ul>

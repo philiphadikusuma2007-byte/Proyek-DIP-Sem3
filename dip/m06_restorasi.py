@@ -11,7 +11,7 @@
 #   Program MEMERIKSA dulu, baru memakai filter bila memang perlu, supaya
 #   tepi obat tidak ikut kabur tanpa alasan.
 #
-# File ini TIDAK meng-import library apa pun (hanya modul dip sendiri).
+# File ini hanya meng-import modul dip sendiri (math hanya di dip/dasar.py).
 # =============================================================================
 from dip.m03_spasial import median3
 

@@ -1,0 +1,182 @@
+<h1 class="bab" id="bab7"><span class="nomor">BAB 7</span>Kamus Teknik DIP yang Dipakai</h1>
+
+<p class="lead">Bab ini merangkum <b>setiap teknik</b> yang dipakai program dengan format yang sama, supaya mudah dibandingkan
+dan dipakai untuk belajar ujian: <b>apa itu</b>, <b>apa yang berubah</b> pada gambar, <b>dipakai untuk apa di program
+ini</b>, <b>kapan cocok dipakai</b>, dan <b>contoh</b> dengan angka atau warna.</p>
+
+<h2 id="b7-1">7.1 Morfologi biner dengan contoh kotak-kotak</h2>
+<p>Morfologi (materi 09) adalah operasi pada <b>mask</b> yang mengubah <b>bentuk</b> region. Semua operasi memakai
+<b>structuring element (SE)</b>, yaitu &ldquo;stempel&rdquo; kecil (di program ini kotak penuh k&times;k) yang digeser ke setiap piksel.</p>
+<ul>
+  <li><b>Erosi</b>: hasil 1 bila <b>SEMUA</b> piksel di bawah SE bernilai 1. Akibatnya region <b>menipis</b>, tonjolan dan jembatan tipis hilang.</li>
+  <li><b>Dilasi</b>: hasil 1 bila <b>MINIMAL SATU</b> piksel di bawah SE bernilai 1. Akibatnya region <b>menebal</b>, celah dan lubang kecil tertutup.</li>
+  <li><b>Opening</b> = erosi lalu dilasi: buang yang <b>lebih kecil/tipis</b> dari SE, sisanya kembali ke ukuran semula.</li>
+  <li><b>Closing</b> = dilasi lalu erosi: tutup celah/lubang yang <b>lebih kecil</b> dari SE, sisanya kembali ke ukuran semula.</li>
+  <li><b>Isi lubang</b>: semua daerah 0 yang <b>tidak tersambung ke tepi gambar</b> dijadikan 1.</li>
+</ul>
+[[gambar:K_morfologi.png|Satu bentuk mainan diproses dengan SE 3&times;3. Biru tua = piksel 1. Merah muda = piksel yang <b>hilang</b>
+dibanding asli, biru muda = piksel yang <b>bertambah</b>. (b) Erosi: pinggir terkikis, garis penghubung tipis hilang. (c) Dilasi: menebal.
+(d) Opening: bintik dan garis tipis hilang, tetapi kedua blok utama hampir utuh. (e) Closing: lekukan kecil dan lubang kecil
+tertutup. (f) Isi lubang: lubang di dalam blok tertutup.]]
+<div class="kotak contoh"><span class="kepala">Contoh hitungan erosi dan dilasi 3&times;3 pada satu piksel</span>
+Jendela 3&times;3 di sekitar piksel p: <code>1 1 1 / 1 <b>1</b> 1 / 0 1 1</code> (8 dari 9 bernilai 1).<br>
+Erosi: tidak semua 1 &rarr; p menjadi <b>0</b>. Dilasi: ada yang 1 &rarr; p tetap <b>1</b>.<br>
+Program menghitungnya dengan <b>jumlah</b> jendela (filter rata-rata/jumlah materi 03): erosi = (jumlah == 9), dilasi = (jumlah &gt; 0).</div>
+[[fungsi:dip.m09_representasi.erosi]]
+[[fungsi:dip.m09_representasi.dilasi]]
+[[fungsi:dip.m09_representasi.opening]]
+[[fungsi:dip.m09_representasi.closing]]
+
+<h2 id="b7-2">7.2 Konektivitas N4 dan N8</h2>
+<p>Apakah dua piksel yang hanya <b>bersentuhan di pojok</b> termasuk region yang sama? Dengan <b>N4</b>: tidak. Dengan <b>N8</b>: ya.
+Pilihan ini mengubah jumlah region.</p>
+[[gambar:K_konektivitas.png|Mask yang sama dilabeli dengan N4 (kiri) menghasilkan 3 region, dengan N8 (kanan) 2 region. Dua blok yang
+hanya bersentuhan di <b>pojok</b> dianggap terpisah oleh N4, tetapi tersambung oleh N8.|90]]
+<p>Program memakai <b>N4</b> untuk mencari blister (langkah 3; supaya dua benda yang hanya bersentuhan pojok tidak menyatu) dan <b>N8</b>
+untuk obat (langkah 11; pinggir obat yang miring berupa tangga diagonal, dengan N4 bisa pecah).</p>
+
+<h2 id="b7-3">7.3 Daftar teknik</h2>
+
+<div class="kamus"><div class="kj">Sampling (downsampling rata-rata)<span>Materi 01 &middot; langkah 1, 4</span></div><dl>
+  <dt>Apa itu</dt><dd>Mengurangi jumlah piksel: setiap blok f&times;f diganti satu piksel (rata-rata 4 titik sampel).</dd>
+  <dt>Perubahan</dt><dd>Ukuran gambar menjadi 1/f; detail lebih kecil dari blok hilang; noise berkurang.</dd>
+  <dt>Di program</dt><dd>Mempercepat pencarian blister (foto 1600&times;897 &rarr; 400&times;224) dan menyamakan skala kerja (setara 640 px).</dd>
+  <dt>Kapan dipakai</dt><dd>Saat kecepatan penting dan detail kecil tidak dibutuhkan; sebelum analisis kasar; membuat thumbnail.</dd>
+  <dt>Contoh</dt><dd>Empat sampel foil (129, 141, 126, 139) &rarr; satu piksel R = 134.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Model warna YIQ &amp; kroma ternormalisasi<span>Materi 05 &middot; langkah 2, 6, 9, 11</span></div><dl>
+  <dt>Apa itu</dt><dd>Mengubah RGB menjadi Y (terang) + I, Q (warna). Program membagi I, Q dengan (Y + 20) &rarr; c1, c2.</dd>
+  <dt>Perubahan</dt><dd>Satu gambar warna menjadi 3 gambar angka: Y (grayscale), c1, c2 (abu-abu = 0).</dd>
+  <dt>Di program</dt><dd>Mengenali latar meskipun ada bayangan; mengukur beda warna obat dari foil.</dd>
+  <dt>Kapan dipakai</dt><dd>Saat warna harus dibandingkan tanpa terpengaruh terang-gelap (bayangan, lampu).</dd>
+  <dt>Contoh</dt><dd>Kayu (150, 100, 60) c1 = 32.7; kayu di bayangan (75, 50, 30) c1 = 28.4 &rarr; tetap dikenali sama.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Model warna HSI (saturasi S)<span>Materi 05 &middot; langkah 3, 6, 10, 11</span></div><dl>
+  <dt>Apa itu</dt><dd>H = jenis warna (sudut 0&ndash;360&deg;), S = kepekatan (0&ndash;1), I = intensitas. Program memakai S.</dd>
+  <dt>Perubahan</dt><dd>Gambar menjadi peta kepekatan: abu-abu/putih/perak = 0, warna mencolok mendekati 1.</dd>
+  <dt>Di program</dt><dd>Foil/blister harus tidak berwarna (S &le; 0.3); belahan kapsul merah dikenali dari S &ge; 0.25.</dd>
+  <dt>Kapan dipakai</dt><dd>Memisahkan benda berwarna dari benda netral; segmentasi berdasarkan jenis warna (H).</dd>
+  <dt>Contoh</dt><dd>Foil (190, 190, 196) S = 0.01; kapsul merah (190, 32, 46) S = 0.64; obat kuning (232, 200, 64) S = 0.61.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Histogram<span>Materi 02 &middot; langkah 2, 3, 6&ndash;9</span></div><dl>
+  <dt>Apa itu</dt><dd>Tabel banyaknya piksel untuk setiap nilai 0..255: <code>p(r_k) = n_k / n</code>.</dd>
+  <dt>Perubahan</dt><dd>Tidak mengubah gambar; meringkasnya menjadi 256 angka.</dd>
+  <dt>Di program</dt><dd>Bahan untuk Otsu (setiap threshold otomatis) dan rata-rata/std kecerahan blister.</dd>
+  <dt>Kapan dipakai</dt><dd>Menilai terang/gelap/kontras foto, memilih threshold, dasar equalization.</dd>
+  <dt>Contoh</dt><dd>Histogram Y blister contoh punya bukit foil (&asymp; 130) dan bukit obat (&asymp; 185).</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Thresholding &amp; metode Otsu<span>Materi 02, 08 &middot; langkah 2, 3, 7&ndash;10</span></div><dl>
+  <dt>Apa itu</dt><dd>Mengubah gambar angka menjadi mask: 1 bila nilai &gt; T. Otsu memilih T yang memaksimalkan variansi antar-kelas.</dd>
+  <dt>Perubahan</dt><dd>Gambar abu-abu &rarr; hitam-putih.</dd>
+  <dt>Di program</dt><dd>6 threshold otomatis: jarak kroma &amp; RGB ke latar, tekstur (2&times;), top-hat, jarak kroma ke foil. Juga di region splitting.</dd>
+  <dt>Kapan dipakai</dt><dd>Histogram punya dua kelompok jelas. Kurang bagus bila objek sangat kecil atau lampu tidak rata (maka dipakai top-hat dulu).</dd>
+  <dt>Contoh</dt><dd>Nilai {10, 10, 10, 20, 20, 200, 200, 200, 200, 220} &rarr; T = 20 (&sigma;B&sup2; = 9 025, terbesar).</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Operasi logika pada mask (AND, OR, NOT)<span>Materi 02 &middot; langkah 3, 10, 11</span></div><dl>
+  <dt>Apa itu</dt><dd>Menggabungkan beberapa mask piksel demi piksel.</dd>
+  <dt>Perubahan</dt><dd>AND mempersempit (harus memenuhi semua), OR memperluas (cukup salah satu).</dd>
+  <dt>Di program</dt><dd>Kandidat = ROI AND halus AND (terang OR berwarna); cincin = dilasi besar AND NOT dilasi kecil; ROI = warna OR tekstur.</dd>
+  <dt>Kapan dipakai</dt><dd>Saat objek punya beberapa ciri yang masing-masing tidak cukup sendirian.</dd>
+  <dt>Contoh</dt><dd>Pantulan foil: terang (1) tetapi kasar (halus = 0) &rarr; AND &rarr; 0, tidak jadi kandidat.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Konvolusi &amp; filter rata-rata (lowpass)<span>Materi 03 &middot; langkah 5, 7</span></div><dl>
+  <dt>Apa itu</dt><dd>Setiap piksel diganti jumlah berbobot tetangganya (mask/kernel). Rata-rata k&times;k = semua bobot 1/k&sup2;.</dd>
+  <dt>Perubahan</dt><dd>Gambar menjadi lebih halus/kabur; noise berkurang; tepi melunak.</dd>
+  <dt>Di program</dt><dd>Lowpass (1/32)[1 3 1; 3 16 3; 1 3 1] bila noise tinggi; rata-rata 5&times;5 untuk std lokal.</dd>
+  <dt>Kapan dipakai</dt><dd>Mengurangi noise halus; menghitung statistik lokal. Jangan bila tepi tajam sangat penting.</dd>
+  <dt>Contoh</dt><dd>Jendela 3&times;3 {150, 152, 149, 151, 160, 148, 153, 150, 152} &rarr; rata-rata 151.7.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Median filter<span>Materi 03, 06 &middot; langkah 5</span></div><dl>
+  <dt>Apa itu</dt><dd>Filter non-linear: 9 nilai di 3&times;3 diurutkan, diambil nilai tengah.</dd>
+  <dt>Perubahan</dt><dd>Bintik terisolasi hilang; tepi tetap tajam.</dd>
+  <dt>Di program</dt><dd>Dijalankan hanya bila &gt; 1% piksel adalah impulse (salt &amp; pepper). Juga dipakai untuk mendeteksi impulse.</dd>
+  <dt>Kapan dipakai</dt><dd>Noise salt &amp; pepper. Kurang efektif untuk noise halus merata.</dd>
+  <dt>Contoh</dt><dd>{148, 149, 150, 150, 151, 152, 152, 153, <b>255</b>} &rarr; median 151 (bintik 255 hilang).</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Simpangan baku lokal (tekstur)<span>Materi 03 &middot; langkah 3, 7</span></div><dl>
+  <dt>Apa itu</dt><dd>std di jendela 5&times;5 di sekitar setiap piksel: <code>&radic;(mean(f&sup2;) &minus; mean(f)&sup2;)</code>.</dd>
+  <dt>Perubahan</dt><dd>Gambar menjadi peta kekasaran: halus = gelap, bertekstur = terang.</dd>
+  <dt>Di program</dt><dd>Membedakan foil (kasar) dari obat (halus); mengambil contoh warna foil; mengukur area foil.</dd>
+  <dt>Kapan dipakai</dt><dd>Objek dan latar warnanya mirip tetapi teksturnya beda.</dd>
+  <dt>Contoh</dt><dd>Tengah obat std = 1.6; foil std = 28.5.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Filter minimum / maksimum (morfologi graylevel)<span>Materi 03, 09 &middot; langkah 8</span></div><dl>
+  <dt>Apa itu</dt><dd>Setiap piksel diganti nilai terkecil (minimum = erosi graylevel) atau terbesar (maksimum = dilasi graylevel) di jendela k&times;k.</dd>
+  <dt>Perubahan</dt><dd>Minimum: benda terang kecil hilang, gambar menggelap. Maksimum: benda gelap kecil hilang, gambar menerang.</dd>
+  <dt>Di program</dt><dd>Opening graylevel (min lalu maks [[n:L8_k]]&times;[[n:L8_k]]) = perkiraan foil tanpa obat, bahan top-hat.</dd>
+  <dt>Kapan dipakai</dt><dd>Menghapus benda terang/gelap yang lebih kecil dari ukuran tertentu; memperkirakan latar.</dd>
+  <dt>Contoh</dt><dd>Baris {130, 130, 185, 186, 185, 130, 130}, minimum 5 &rarr; 130 di semua posisi tengah (obat 185 hilang).</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Erosi, dilasi, opening, closing (biner)<span>Materi 09 &middot; langkah 3, 7, 10&ndash;12</span></div><dl>
+  <dt>Apa itu</dt><dd>Lihat 7.1. Erosi menipiskan, dilasi menebalkan; opening buang yang kecil; closing tutup celah.</dd>
+  <dt>Perubahan</dt><dd>Bentuk region berubah; jumlah region bisa berkurang (opening) atau menyatu (closing).</dd>
+  <dt>Di program</dt><dd>Merapikan ROI (opening 5, closing 9), area foil (opening 9), kandidat (opening 3), cincin (2 dilasi), kapsul (closing).</dd>
+  <dt>Kapan dipakai</dt><dd>Setelah thresholding, hampir selalu, untuk membersihkan mask.</dd>
+  <dt>Contoh</dt><dd>Dua belahan kapsul bercelah 2 piksel + closing 5&times;5 &rarr; satu region.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Isi lubang (hole filling)<span>Materi 09 (Gonzalez) &middot; langkah 3, 10, 11, 12</span></div><dl>
+  <dt>Apa itu</dt><dd>Flood fill dari tepi gambar pada piksel 0; piksel 0 yang tidak tercapai = lubang &rarr; dijadikan 1.</dd>
+  <dt>Perubahan</dt><dd>Region menjadi padat tanpa lubang.</dd>
+  <dt>Di program</dt><dd>Obat di dalam blister ikut menjadi ROI; huruf timbul di tablet tertutup.</dd>
+  <dt>Kapan dipakai</dt><dd>Objek seharusnya padat tetapi mask-nya berlubang karena pantulan, tulisan, atau threshold.</dd>
+  <dt>Contoh</dt><dd>Mask tekstur blister: obat (halus) = lubang di tengah foil (kasar) &rarr; diisi &rarr; satu region blister utuh.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Top-hat transform<span>Materi 09 (graylevel) &middot; langkah 8</span></div><dl>
+  <dt>Apa itu</dt><dd><code>f &minus; opening(f)</code>: menonjolkan benda terang yang lebih kecil dari SE.</dd>
+  <dt>Perubahan</dt><dd>Latar (termasuk gradasi lampu) menjadi &asymp; 0; hanya &ldquo;bukit&rdquo; sempit yang tersisa.</dd>
+  <dt>Di program</dt><dd>Menemukan obat yang lebih terang dari foil di sekitarnya, tahan terhadap lampu yang tidak rata.</dd>
+  <dt>Kapan dipakai</dt><dd>Benda terang kecil di atas latar yang terangnya berubah-ubah.</dd>
+  <dt>Contoh</dt><dd>Obat 185 di foil 130 &rarr; top-hat 55; foil 130 &rarr; 0; obat 150 di sisi foil gelap 100 &rarr; top-hat 50 (tetap lolos).</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Jarak Euclid (warna)<span>Materi 02, 05 &middot; langkah 2, 9, 11</span></div><dl>
+  <dt>Apa itu</dt><dd><code>&radic;(&Sigma;(selisih)&sup2;)</code> antara dua warna, di ruang RGB atau bidang kroma (c1, c2).</dd>
+  <dt>Perubahan</dt><dd>Gambar menjadi peta &ldquo;seberapa beda dari warna acuan&rdquo;.</dd>
+  <dt>Di program</dt><dd>Beda dari latar (langkah 2), beda dari foil (9), beda dari cincin (11).</dd>
+  <dt>Kapan dipakai</dt><dd>Mencari benda dengan warna tertentu atau yang berbeda dari warna acuan.</dd>
+  <dt>Contoh</dt><dd>Piksel merah kapsul ke foil: dK = 67.6 (jauh); obat putih ke foil: dK &asymp; 1&ndash;3 (dekat).</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Pelabelan region (connected component)<span>Materi 02, 08 &middot; langkah 3, 11, 12</span></div><dl>
+  <dt>Apa itu</dt><dd>Memberi nomor yang sama pada piksel 1 yang tersambung (N4/N8), dengan flood fill.</dd>
+  <dt>Perubahan</dt><dd>Mask menjadi daftar objek; masing-masing bisa diukur dan dihitung.</dd>
+  <dt>Di program</dt><dd>Region blister (N4), region kandidat obat (N8), belahan setelah splitting, hasil closing kapsul.</dd>
+  <dt>Kapan dipakai</dt><dd>Setiap kali objek perlu dihitung atau diukur satu per satu.</dd>
+  <dt>Contoh</dt><dd>Mask kandidat foto contoh &rarr; [[n:L11_nregion]] region.</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Region splitting<span>Materi 08 &middot; langkah 11</span></div><dl>
+  <dt>Apa itu</dt><dd>Region yang tidak seragam dibelah (di sini dengan Otsu pada fitur yang paling memisahkan), lalu tiap bagian diperiksa lagi.</dd>
+  <dt>Perubahan</dt><dd>Satu region menjadi beberapa region.</dd>
+  <dt>Di program</dt><dd>Memisahkan obat yang menempel dengan pantulan foil atau obat lain.</dd>
+  <dt>Kapan dipakai</dt><dd>Hasil threshold menggabungkan beberapa objek yang sebenarnya beda sifat.</dd>
+  <dt>Contoh</dt><dd>Region [[n:L11b_luas]] px ditolak &ldquo;[[n:L11b_alasan]]&rdquo; &rarr; dibelah pada [[n:L11b_fitur]] &rarr; [[n:L11b_bagian]].</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Momen region &amp; elips setara<span>Materi 09 (Gonzalez) &middot; langkah 11, 12, 15</span></div><dl>
+  <dt>Apa itu</dt><dd>Rata-rata posisi (pusat) dan sebaran piksel (&mu;20, &mu;02, &mu;11) &rarr; elips dengan sebaran yang sama.</dd>
+  <dt>Perubahan</dt><dd>Region menjadi beberapa angka: pusat, a, b, sudut, kelonjongan, keterisian.</dd>
+  <dt>Di program</dt><dd>Menilai kerapian bentuk, syarat kapsul, menggambar hasil akhir.</dd>
+  <dt>Kapan dipakai</dt><dd>Meringkas ukuran, bentuk, dan arah objek.</dd>
+  <dt>Contoh</dt><dd>Obat bulat: a = [[n:L15_a]], b = [[n:L15_b]], kelonjongan [[n:L15_lonjong]]; kapsul: kelonjongan [[n:L12_lonjong]].</dd>
+</dl></div>
+
+<div class="kamus"><div class="kj">Chain code, keliling, convex hull, signature<span>Materi 09 &middot; langkah 14</span></div><dl>
+  <dt>Apa itu</dt><dd>Chain code = pinggiran sebagai deret arah 0&ndash;7. Convex hull = &ldquo;karet gelang&rdquo; di luar region. Signature = jarak pusat ke pinggir sepanjang pinggiran.</dd>
+  <dt>Perubahan</dt><dd>Region menjadi deskripsi pinggiran: keliling, soliditas, jumlah sudut.</dd>
+  <dt>Di program</dt><dd>Keliling &amp; kebundaran, soliditas untuk obat bersudut dan hati, jumlah puncak signature &rarr; nama bentuk.</dd>
+  <dt>Kapan dipakai</dt><dd>Mengenali bentuk (huruf, rambu, komponen), membandingkan kontur.</dd>
+  <dt>Contoh</dt><dd>Kode [[n:L14_kode]] &rarr; P = [[n:L14_P]]. Segitiga = 3 puncak signature, persegi = 4.</dd>
+</dl></div>

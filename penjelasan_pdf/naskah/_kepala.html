@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Penjelasan Program Deteksi Sisa Obat dalam Blister</title>
+<style>
+@page {
+  size: A4;
+  margin: 17mm 16mm 18mm 16mm;
+  @top-right { content: "Penjelasan Program Deteksi Sisa Obat"; font: 7.5pt "Segoe UI", sans-serif; color: #94a3b8; }
+  @bottom-center { content: counter(page); font: 8.5pt "Segoe UI", sans-serif; color: #64748b; }
+}
+@page :first {
+  margin: 0;
+  @top-right { content: none; }
+  @bottom-center { content: none; }
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", "Calibri", sans-serif; font-size: 10.2pt; line-height: 1.55; color: #1e293b; margin: 0; }
+p { margin: 0 0 7pt 0; text-align: justify; hyphens: auto; }
+ul, ol { margin: 2pt 0 8pt 0; padding-left: 19pt; }
+li { margin-bottom: 2.5pt; }
+b, strong { color: #0f172a; }
+code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 9pt; background: #eef2f7; padding: 0 3px; border-radius: 3px; color: #9d174d; }
+a { color: #1d4ed8; text-decoration: none; }
+
+/* ---------- sampul ---------- */
+.sampul { height: 297mm; padding: 28mm 22mm 18mm 22mm; background: linear-gradient(160deg, #0f2a5f 0%, #1f4e9c 55%, #2563eb 100%); color: white; position: relative; break-after: page; }
+.sampul .kecil { font-size: 10pt; letter-spacing: 2.5px; text-transform: uppercase; color: #bfdbfe; }
+.sampul h1.judul { font-size: 30pt; line-height: 1.15; margin: 8mm 0 4mm 0; color: white; font-weight: 700; }
+.sampul .sub { font-size: 13pt; color: #dbeafe; margin-bottom: 9mm; }
+.sampul img { width: 100%; border-radius: 6px; border: 3px solid rgba(255,255,255,0.85); }
+.sampul .info { position: absolute; left: 22mm; right: 22mm; bottom: 20mm; font-size: 9.5pt; color: #dbeafe; border-top: 1px solid rgba(255,255,255,0.35); padding-top: 4mm; }
+.sampul .info b { color: white; }
+.sampul .pita { display: flex; gap: 6px; flex-wrap: wrap; margin: 7mm 0 0 0; }
+.sampul .pita span { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3); border-radius: 12px; padding: 2px 10px; font-size: 8.5pt; }
+
+/* ---------- judul ---------- */
+h1.bab { break-before: page; font-size: 21pt; color: #1f4e9c; margin: 0 0 3mm 0; padding-bottom: 2mm; border-bottom: 3px solid #1f4e9c; line-height: 1.2; }
+h1.bab .nomor { display: block; font-size: 10pt; letter-spacing: 3px; color: #64748b; font-weight: 600; }
+h2 { font-size: 14pt; color: #1e3a8a; margin: 7mm 0 2.5mm 0; break-after: avoid; line-height: 1.25; }
+h2.langkah.lanjut { break-before: auto; margin-top: 6mm; }
+h2.langkah { break-before: page; background: #1f4e9c; color: white; padding: 2.4mm 4mm; border-radius: 5px; margin-top: 0; }
+h2.langkah .materi { float: right; font-size: 8.5pt; font-weight: 600; background: rgba(255,255,255,0.2); padding: 1px 8px; border-radius: 10px; margin-top: 3px; }
+h3 { font-size: 11.2pt; color: #1e40af; margin: 5mm 0 1.5mm 0; break-after: avoid; }
+h4 { font-size: 10.2pt; color: #334155; margin: 3.5mm 0 1mm 0; break-after: avoid; }
+.lead { font-size: 11pt; color: #334155; border-left: 4px solid #93c5fd; padding: 1mm 0 1mm 3.5mm; margin: 2mm 0 4mm 0; }
+
+/* ---------- kotak ---------- */
+.kotak { border-radius: 5px; padding: 2.6mm 3.6mm; margin: 3mm 0 3.5mm 0; break-inside: avoid; }
+.kotak > :last-child { margin-bottom: 0; }
+.kotak .kepala { font-weight: 700; font-size: 9.2pt; letter-spacing: 0.4px; text-transform: uppercase; margin-bottom: 1.2mm; display: block; }
+.ide { background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; }
+.ide .kepala { color: #b45309; }
+.rumus { background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #3b82f6; }
+.rumus .kepala { color: #1d4ed8; }
+.rumus .r { font-family: Consolas, monospace; font-size: 9.6pt; color: #0f172a; display: block; margin: 0.8mm 0; white-space: pre-wrap; }
+.kapan { background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #22c55e; }
+.kapan .kepala { color: #15803d; }
+.awas { background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #ef4444; }
+.awas .kepala { color: #b91c1c; }
+.ringkas { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #64748b; }
+.ringkas .kepala { color: #475569; }
+.contoh { background: #faf5ff; border: 1px solid #e9d5ff; border-left: 4px solid #a855f7; }
+.contoh .kepala { color: #7e22ce; }
+
+/* ---------- kartu ringkas langkah ---------- */
+.kartu { display: grid; grid-template-columns: 30mm 1fr; border: 1px solid #cbd5e1; border-radius: 5px; overflow: hidden; margin: 2mm 0 4mm 0; font-size: 9.4pt; break-inside: avoid; }
+.kartu div { padding: 1.4mm 2.6mm; border-bottom: 1px solid #e2e8f0; }
+.kartu div:nth-child(odd) { background: #f1f5f9; font-weight: 700; color: #334155; }
+.kartu div:nth-last-child(-n+2) { border-bottom: none; }
+
+/* ---------- gambar ---------- */
+figure { margin: 3.5mm auto 4.5mm auto; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 3px; }
+figcaption { font-size: 8.6pt; color: #475569; margin-top: 1.4mm; text-align: center; line-height: 1.4; }
+figcaption b { color: #1e3a8a; }
+
+/* ---------- tabel ---------- */
+table { border-collapse: collapse; margin: 2.5mm 0 4mm 0; font-size: 9pt; break-inside: avoid; }
+th { background: #1f4e9c; color: white; font-weight: 600; padding: 1.4mm 2.2mm; text-align: left; }
+td { border-bottom: 1px solid #e2e8f0; padding: 1.1mm 2.2mm; vertical-align: top; }
+tr:nth-child(even) td { background: #f8fafc; }
+table.lebar { width: 100%; }
+table.angka td, table.angka th { text-align: center; }
+table.angka td:first-child { text-align: left; }
+table.angka tr.jumlah td { background: #dbeafe; font-weight: 700; }
+table.angka tr.ok td:last-child { color: #15803d; }
+table.angka tr.tolak td:last-child { color: #b91c1c; }
+table.kecil { font-size: 8.3pt; }
+.swatch { display: inline-block; width: 11px; height: 11px; border: 1px solid #94a3b8; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.patch-wadah { display: flex; gap: 8mm; justify-content: center; margin: 3mm 0 4mm 0; break-inside: avoid; }
+.patch { border: 1px solid #cbd5e1; border-radius: 5px; padding: 2mm 3mm; background: #f8fafc; }
+.patch-judul { font-weight: 700; color: #1e3a8a; text-align: center; margin-bottom: 1mm; }
+table.grid5 { margin: 0 auto 1.5mm auto; font-family: Consolas, monospace; font-size: 8.6pt; }
+table.grid5 td { border: 1px solid #cbd5e1; padding: 0.6mm 1.6mm; background: white !important; text-align: center; }
+.patch-ket { font-size: 8.6pt; line-height: 1.45; text-align: center; }
+
+/* ---------- kode ---------- */
+.kode { margin: 2.5mm 0 4mm 0; border: 1px solid #dbe3ee; border-radius: 5px; overflow: hidden; break-inside: avoid; }
+.kode.panjang { break-inside: auto; }
+.kode-judul { background: #e8eef7; color: #334155; font-size: 8pt; font-weight: 600; padding: 1mm 3mm; font-family: "Segoe UI", sans-serif; }
+.kode pre { margin: 0; padding: 2mm 3mm 2.2mm 1.5mm; background: #f8fafc; font-family: Consolas, "Courier New", monospace; font-size: 7.9pt; line-height: 1.42; white-space: pre-wrap; word-break: break-word; color: #0f172a; }
+.kode .ln { color: #a3adbd; user-select: none; }
+.kode .kw { color: #7c3aed; font-weight: 600; }
+.kode .bi { color: #0e7490; }
+.kode .fn { color: #1d4ed8; font-weight: 600; }
+.kode .st { color: #b45309; }
+.kode .nu { color: #be123c; }
+.kode .cm { color: #15803d; font-style: italic; }
+.penjelas-kode { font-size: 9.4pt; margin: -1mm 0 4mm 0; }
+.penjelas-kode li { margin-bottom: 1.5pt; }
+
+/* ---------- diagram alur (HTML) ---------- */
+.alur { display: grid; grid-template-columns: 1fr; gap: 0; margin: 3mm 0 4mm 0; break-inside: avoid; }
+.tahap { border: 2px solid; border-radius: 7px; padding: 2.2mm 3mm 3mm 3mm; margin-bottom: 2.5mm; }
+.tahap.a { border-color: #f59e0b; background: #fffbeb; }
+.tahap.b { border-color: #3b82f6; background: #eff6ff; }
+.tahap.c { border-color: #22c55e; background: #f0fdf4; }
+.tahap .tj { font-weight: 700; font-size: 10pt; margin-bottom: 1.6mm; }
+.tahap.a .tj { color: #b45309; } .tahap.b .tj { color: #1d4ed8; } .tahap.c .tj { color: #15803d; }
+.baris-langkah { display: flex; flex-wrap: wrap; gap: 1.6mm; align-items: stretch; }
+.lk { background: white; border: 1px solid #cbd5e1; border-radius: 5px; padding: 1.2mm 2mm; font-size: 8.3pt; line-height: 1.3; flex: 1 1 0; min-width: 28mm; }
+.lk b { display: block; font-size: 8.6pt; color: #0f172a; }
+.lk i { color: #64748b; font-style: normal; font-size: 7.6pt; }
+.panah { text-align: center; color: #64748b; font-size: 13pt; line-height: 1; margin: -1mm 0 1mm 0; }
+.modul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; margin: 3mm 0 4mm 0; break-inside: avoid; }
+.modul div { border: 1px solid #cbd5e1; border-radius: 5px; padding: 2mm 2.5mm; font-size: 8.6pt; background: #f8fafc; }
+.modul div b { color: #1e3a8a; font-family: Consolas, monospace; font-size: 9pt; }
+.modul .lib { background: #fff7ed; border-color: #fdba74; }
+.modul .inti { background: #eff6ff; border-color: #93c5fd; }
+
+/* ---------- kamus ---------- */
+.kamus { border: 1px solid #cbd5e1; border-radius: 6px; margin: 3mm 0 4mm 0; break-inside: avoid; overflow: hidden; }
+.kamus .kj { background: #1e3a8a; color: white; padding: 1.6mm 3.5mm; font-weight: 700; font-size: 10.5pt; }
+.kamus .kj span { float: right; font-weight: 600; font-size: 8pt; background: rgba(255,255,255,0.2); padding: 0 7px; border-radius: 9px; margin-top: 2px; }
+.kamus.tidak .kj { background: #64748b; }
+.kamus dl { display: grid; grid-template-columns: 27mm 1fr; margin: 0; font-size: 9.2pt; }
+.kamus dt { background: #f1f5f9; font-weight: 700; color: #334155; padding: 1.2mm 2.5mm; border-bottom: 1px solid #e2e8f0; }
+.kamus dd { margin: 0; padding: 1.2mm 2.8mm; border-bottom: 1px solid #e2e8f0; }
+
+/* ---------- daftar isi ---------- */
+.daftar-isi { font-size: 9.6pt; }
+.daftar-isi a { color: #1e293b; display: flex; align-items: baseline; }
+.di-1 { font-weight: 700; margin-top: 2.6mm; color: #1e3a8a; }
+.di-1 a { color: #1e3a8a; }
+.di-2 { padding-left: 7mm; margin-top: 0.4mm; }
+.di-titik { flex: 1; border-bottom: 1px dotted #94a3b8; margin: 0 2mm; transform: translateY(-3px); }
+.di-hal { min-width: 7mm; text-align: right; }
+.penanda { color: white; font-size: 1pt; line-height: 1pt; }
+
+.tengah { text-align: center; }
+.dua-kolom { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.hindari-putus { break-inside: avoid; }
+.putus { break-before: page; }
+.kecil-abu { font-size: 8.6pt; color: #64748b; }
+</style>
+</head>
+<body>
